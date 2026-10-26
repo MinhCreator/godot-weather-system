@@ -1,10 +1,7 @@
 [gd_resource type="ShaderMaterial" format=3 uid="uid://dvss2apcw6pq8"]
 
-[ext_resource type="Shader" uid="uid://jrp1714m7m1c" path="res://weather_lit.gdshader" id="1_ggaqh"]
+[ext_resource type="Shader" uid="uid://yr4ywn6qa7o6" path="res://weather_vegetation.gdshader" id="1_ggaqh"]
 
 [resource]
 render_priority = 0
 shader = ExtResource("1_ggaqh")
-shader_parameter/base_color = Color(0.28, 0.2, 0.14, 1)
-shader_parameter/variation = 0.3
-shader_parameter/roughness_value = 0.95

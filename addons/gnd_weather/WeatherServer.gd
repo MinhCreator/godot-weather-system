@@ -17,10 +17,17 @@ const WIND_TURBULENCE_GLOBAL := &"gnd_wind_turbulence"
 const SNOW_COVER_GLOBAL := &"gnd_snow_cover"
 const WETNESS_GLOBAL := &"gnd_wetness"
 const AIR_TEMPERATURE_GLOBAL := &"gnd_air_temperature"
+## The wind's gusts for any shader (weather_wind.gdshaderinc): how far they shove, in metres, and how
+## long their waves are
+const WIND_GUST_STRENGTH_GLOBAL := &"gnd_wind_gust_strength"
+const WIND_GUST_SIZE_GLOBAL := &"gnd_wind_gust_size"
+## The float shader globals the weather adds where a project does not have them
 const GROUND_GLOBAL_DEFAULTS := {
     &"gnd_snow_cover": 0.0,
     &"gnd_wetness": 0.0,
     &"gnd_air_temperature": 10.0,
+    &"gnd_wind_gust_strength": 0.0,
+    &"gnd_wind_gust_size": 25.0,
 }
 const VISIBLE_PRECIPITATION_PROBE_REFERENCE_DISTANCE := 8.0
 const PRECIPITATION_FIELD_FEATHER_RENDER_CUTOFF := 0.24
@@ -50,6 +57,7 @@ static var _global_wind_direction: Vector2 = Vector2(0.8, 0.3)
 static var _global_wind_speed: float = 1.0
 static var _global_wind_strength: float = 4.0
 static var _global_wind_turbulence: float = 1.0
+static var _global_wind_gust_size: float = 25.0
 
 
 static func _make_default_weather_state() -> Dictionary:
@@ -501,13 +509,24 @@ static func ensure_wind_project_settings() -> void:
         ProjectSettings.save()
 
 
-static func configure_global_wind(direction: Vector2, speed: float, strength: float, turbulence: float) -> void:
+static func configure_global_wind(direction: Vector2, speed: float, strength: float, turbulence: float, gust_size: float = 25.0) -> void:
     _global_wind_direction = direction.normalized() if direction.length_squared() > 0.0001 else Vector2(0.8, 0.3)
     _global_wind_speed = maxf(speed, 0.0)
     _global_wind_strength = maxf(strength, 0.0)
     _global_wind_turbulence = maxf(turbulence, 0.0)
+    _global_wind_gust_size = maxf(gust_size, 2.0)
     RenderingServer.global_shader_parameter_set(StringName(WIND_STRENGTH_GLOBAL), _global_wind_strength)
     RenderingServer.global_shader_parameter_set(StringName(WIND_TURBULENCE_GLOBAL), _global_wind_turbulence)
+
+
+## How far a full gust shoves what the wind blows about, in metres (weather_wind.gdshaderinc): a few
+## in a gusty gale, next to nothing in a still air
+static func get_wind_gust_strength(world_3d: World3D) -> float:
+    return _global_wind_turbulence * clampf(maxf(get_final_wind_speed(world_3d), 0.0) / 4.0, 0.0, 3.0) * 1.5
+
+
+static func get_global_wind_gust_size() -> float:
+    return _global_wind_gust_size
 
 
 static func get_global_wind_direction(_fallback: Vector2 = Vector2(0.8, 0.3)) -> Vector2:
@@ -1283,6 +1302,9 @@ static func _ensure_visible_precipitation_probe_field_cache(world_3d: World3D, c
 
 
 static func _apply_weather_controlled_wind(world_3d: World3D) -> void:
+    _ensure_ground_globals()
+    RenderingServer.global_shader_parameter_set(WIND_GUST_STRENGTH_GLOBAL, get_wind_gust_strength(world_3d))
+    RenderingServer.global_shader_parameter_set(WIND_GUST_SIZE_GLOBAL, _global_wind_gust_size)
     RenderingServer.global_shader_parameter_set(StringName(WIND_DIRECTION_GLOBAL), get_final_wind_direction(world_3d))
     RenderingServer.global_shader_parameter_set(
         StringName(WIND_SPEED_GLOBAL),

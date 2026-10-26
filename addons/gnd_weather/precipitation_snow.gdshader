@@ -29,20 +29,21 @@ uniform vec3 flight = vec3(0.0);
 uniform float streak_time : hint_range(0.0, 0.2) = 0.03;
 // how far the eddies of a gusty wind swirl the flakes about, in metres
 uniform float turbulence : hint_range(0.0, 5.0) = 0.0;
+// the wind's gusts (weather_wind.gdshaderinc): how far they shove, and how long their waves are
+uniform float gust_strength : hint_range(0.0, 20.0) = 0.0;
+uniform float gust_scale : hint_range(2.0, 200.0) = 25.0;
 uniform float layer_alpha : hint_range(0.0, 1.0) = 1.0;
 // how much of a flake's shape shows: 1 the near layer's fluffy clumps of crystals, 0 a soft speck
 uniform float flake_detail : hint_range(0.0, 1.0) = 0.0;
 uniform float roughness : hint_range(0.0, 1.0) = 0.9;
 
-// Boxes (world-to-box transforms and half sizes) where the snow is discarded; set by PrecipitationMesh.
-const int MAX_EXCLUSIONS = 4;
-uniform int exclusion_count = 0;
-uniform mat4 exclusion_inverse_transforms[MAX_EXCLUSIONS];
-uniform vec3 exclusion_half_sizes[MAX_EXCLUSIONS];
+#include "res://addons/gnd_weather/precipitation_exclusion.gdshaderinc"
+#include "res://addons/gnd_weather/weather_wind.gdshaderinc"
 
 varying vec3 world_position;
 varying float flake_alpha;
 varying float flake_seed;
+varying vec3 flake_velocity;
 
 float hash11(float p) {
 	return fract(sin(p * 12.9898) * 43758.5453);
@@ -54,6 +55,7 @@ void vertex() {
 	// the flakes past flake_count are folded away to nothing
 	flake_alpha = 0.0;
 	world_position = vec3(0.0);
+	flake_velocity = vec3(0.0, -1.0, 0.0);
 	if (flake >= float(flake_count)) {
 		VERTEX = vec3(0.0);
 	} else {
@@ -73,9 +75,10 @@ void vertex() {
 		float sway_phase = TIME * mix(0.6, 1.4, detail) + detail * 6.2832;
 		position.x += sin(sway_phase) * sway * mix(0.5, 1.0, variation);
 		position.z += cos(sway_phase * 0.83 + variation * 3.1) * sway * mix(0.5, 1.0, detail);
-		// the eddies: each flake whirled round a loop of its own, the faster the gustier
-		float eddy = TIME * mix(1.1, 2.9, variation) + seed * 6.2832;
-		position += turbulence * mix(0.4, 1.0, detail) * vec3(sin(eddy), 0.45 * sin(eddy * 1.37 + 1.7), cos(eddy * 0.91 + 0.6));
+		// the gusts, the same for the flakes near each other
+		position += gnd_wind_gust(position.xz, flight.xz, gust_strength, gust_scale, TIME);
+		// the eddies: each flake whirled round a loop of its own
+		position += gnd_wind_eddy(seed, detail, turbulence, TIME);
 		vec3 relative = mod(position - box_center + half_size, half_size * 2.0) - half_size;
 		vec3 center = box_center + relative;
 		world_position = center;
@@ -83,7 +86,8 @@ void vertex() {
 		// faced to the camera, the size its own, drawn out along the way it flies
 		vec3 view_center = (VIEW_MATRIX * vec4(center, 1.0)).xyz;
 		float size = flake_size * mix(0.6, 1.4, detail);
-		vec2 velocity = (VIEW_MATRIX * vec4(flight + vec3(0.0, -speed, 0.0), 0.0)).xy;
+		flake_velocity = flight + vec3(0.0, -speed, 0.0);
+		vec2 velocity = (VIEW_MATRIX * vec4(flake_velocity, 0.0)).xy;
 		float streak = length(velocity) * streak_time;
 		vec2 along = streak > 0.0001 ? velocity / length(velocity) : vec2(0.0, 1.0);
 		vec2 across = vec2(-along.y, along.x);
@@ -99,14 +103,8 @@ void vertex() {
 }
 
 void fragment() {
-	for (int i = 0; i < MAX_EXCLUSIONS; i++) {
-		if (i >= exclusion_count) {
-			break;
-		}
-		vec3 local_position = (exclusion_inverse_transforms[i] * vec4(world_position, 1.0)).xyz;
-		if (all(lessThanEqual(abs(local_position), exclusion_half_sizes[i]))) {
-			discard;
-		}
+	if (precipitation_sheltered(world_position, flake_velocity)) {
+		discard;
 	}
 	vec2 q = (UV - 0.5) * 2.0;
 	float radius = length(q);

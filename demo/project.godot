@@ -52,6 +52,14 @@ gnd_air_temperature={
 "type": "float",
 "value": 10.0
 }
+gnd_wind_gust_strength={
+"type": "float",
+"value": 0.0
+}
+gnd_wind_gust_size={
+"type": "float",
+"value": 25.0
+}
 gnd_wind_pattern={
 "type": "sampler2D",
 "value": "res://grass/wind_pattern.png"

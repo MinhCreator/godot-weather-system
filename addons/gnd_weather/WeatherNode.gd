@@ -154,13 +154,21 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
         if is_inside_tree():
             _push_weather_server_settings()
             _apply_weather_state(true)
-## How gusty it is: 0 a steady wind, 1 gusts and lulls of up to about a quarter of its speed
+## How gusty it is: 0 a steady wind, 1 gusts and lulls of up to about a quarter of its speed, and
+## gusts sweeping across the scene and eddies whirling the rain and the snow about, the more the
+## stronger the wind
 @export_range(0.0, 4.0, 0.01, "or_greater") var global_wind_turbulence: float = 1.0:
     set(value):
         global_wind_turbulence = maxf(value, 0.0)
         if is_inside_tree():
             _push_weather_server_settings()
             _apply_weather_state(true)
+## How long the waves of the gusts sweeping across the scene are, in metres
+@export_range(2.0, 200.0, 0.1, "suffix:m") var global_wind_gust_size: float = 25.0:
+    set(value):
+        global_wind_gust_size = maxf(value, 2.0)
+        if is_inside_tree():
+            _push_weather_server_settings()
 ## Metres a second a full rain adds to the wind (snow adds none)
 @export_range(0.0, 30.0, 0.01, "suffix:m/s") var precipitation_wind_strength: float = 2.0:
     set(value):
@@ -298,8 +306,6 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
 @export_range(0.0, 2.0, 0.01) var snow_wind_drift: float = 0.6
 ## Flakes to a cell of the field, relative to the default
 @export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
-## How much a gusty wind (global_wind_turbulence) whirls the snow about: a blizzard
-@export_range(0.0, 4.0, 0.01) var snow_turbulence: float = 1.0
 ## How much a heavy snow takes the view away (the Skydome's fog, or the Environment's without one)
 @export_range(0.0, 2.0, 0.01) var snow_visibility_loss: float = 1.0
 ## The far snow, a box of 60 m about the camera, which makes a heavy snow thicken into the distance
@@ -754,7 +760,8 @@ func _push_weather_server_settings() -> void:
         global_wind_direction,
         global_wind_speed,
         global_wind_strength,
-        global_wind_turbulence
+        global_wind_turbulence,
+        global_wind_gust_size
     )
     WeatherServer.configure_weather_state(get_world_3d(), {
         "precipitation_intensity": precipitation_intensity,
@@ -1100,6 +1107,16 @@ func _update_precipitation_rendering() -> void:
 func _update_rain_layers(camera: Camera3D, render_intensity: float, global_intensity: float) -> void:
     var fall_direction := _get_rain_direction(_get_wind_speed(), render_intensity)
     var card_basis: Basis = _get_precipitation_field_basis(fall_direction, camera.global_transform.basis)
+    var wind := _get_wind_direction()
+    if wind.length_squared() > 0.0001:
+        wind = wind.normalized() * maxf(_get_wind_speed(), 0.0)
+    for mesh in [_rain_near, _rain_mid]:
+        if mesh != null:
+            mesh.set_shader_parameter(&"fall_direction", fall_direction)
+            mesh.set_shader_parameter(&"wind", wind)
+            mesh.set_shader_parameter(&"gust_strength", get_wind_gust_strength())
+            mesh.set_shader_parameter(&"gust_scale", global_wind_gust_size)
+            mesh.set_shader_parameter(&"turbulence", get_wind_eddy_strength())
     _update_rain_layer(
         _rain_near, camera, render_intensity, global_intensity, fall_direction, card_basis,
         near_emission_extents, near_field_spacing, near_field_jitter, near_layer_speed_multiplier
@@ -1269,7 +1286,9 @@ func _set_snow_look(
     mesh.set_shader_parameter(&"drift", wrapped_drift)
     mesh.set_shader_parameter(&"flight", Vector3(wind_direction.x, 0.0, wind_direction.y) * wind_speed * snow_wind_drift)
     # eddies grow with the gustiness and the wind: a still snowfall barely, a blizzard by metres
-    mesh.set_shader_parameter(&"turbulence", snow_turbulence * global_wind_turbulence * clampf(wind_speed / 6.0, 0.05, 2.0) * 0.8)
+    mesh.set_shader_parameter(&"turbulence", get_wind_eddy_strength())
+    mesh.set_shader_parameter(&"gust_strength", get_wind_gust_strength())
+    mesh.set_shader_parameter(&"gust_scale", global_wind_gust_size)
     mesh.set_shader_parameter(&"layer_alpha", layer_intensity)
     mesh.set_shader_parameter(&"flake_detail", detail)
     # as many flakes as the snow is heavy: the layer's own intensity is full long before it
@@ -1468,6 +1487,16 @@ func _get_wind_direction() -> Vector2:
 
 func _get_wind_speed() -> float:
     return WeatherServer.get_final_wind_speed(get_world_3d())
+
+
+## How far a full gust shoves what the wind blows about, in metres (weather_wind.gdshaderinc)
+func get_wind_gust_strength() -> float:
+    return WeatherServer.get_wind_gust_strength(get_world_3d())
+
+
+## How far the wind's eddies whirl things about, in metres
+func get_wind_eddy_strength() -> float:
+    return global_wind_turbulence * clampf(maxf(_get_wind_speed(), 0.0) / 6.0, 0.05, 2.0) * 0.8
 
 
 ## How much a heavy snow takes the view away (0 - 1)

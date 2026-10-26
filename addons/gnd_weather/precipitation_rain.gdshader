@@ -15,11 +15,20 @@ uniform float roughness : hint_range(0.0, 1.0) = 0.1;
 uniform float specular_fade_start : hint_range(0.0, 50.0) = 2.0;
 uniform float specular_fade_end : hint_range(0.1, 100.0) = 8.0;
 
-// Boxes (world-to-box transforms and half sizes) where rain is discarded; set by PrecipitationMesh.
-const int MAX_EXCLUSIONS = 4;
-uniform int exclusion_count = 0;
-uniform mat4 exclusion_inverse_transforms[MAX_EXCLUSIONS];
-uniform vec3 exclusion_half_sizes[MAX_EXCLUSIONS];
+#include "res://addons/gnd_weather/precipitation_exclusion.gdshaderinc"
+#include "res://addons/gnd_weather/weather_wind.gdshaderinc"
+
+// the wind (m/s, x and z) and its gusts (weather_wind.gdshaderinc), which shove the heavier drops
+// less than the snow
+uniform vec2 wind = vec2(0.0);
+uniform float gust_strength : hint_range(0.0, 20.0) = 0.0;
+uniform float gust_scale : hint_range(2.0, 200.0) = 25.0;
+// how far the wind's eddies whirl a drop about, in metres
+uniform float turbulence : hint_range(0.0, 5.0) = 0.0;
+const float RAIN_GUST_SHARE = 0.35;
+
+// the way the rain falls (WeatherNode), for what a roof shelters
+uniform vec3 fall_direction = vec3(0.0, -1.0, 0.0);
 
 varying vec4 instance_custom_data;
 varying float streak_flow;
@@ -42,17 +51,15 @@ void vertex() {
 	VERTEX.x += offset_x + sin((streak_flow + detail) * 6.28318) * mix(0.0, 0.012, detail);
 	VERTEX.z += offset_z;
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 gust = gnd_wind_gust(world_position.xz, wind, gust_strength * RAIN_GUST_SHARE, gust_scale, TIME)
+		+ gnd_wind_eddy(instance_custom_data.a + cycle * 0.137, variation, turbulence * RAIN_GUST_SHARE, TIME);
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * gust;
+	world_position += gust;
 }
 
 void fragment() {
-	for (int i = 0; i < MAX_EXCLUSIONS; i++) {
-		if (i >= exclusion_count) {
-			break;
-		}
-		vec3 local_position = (exclusion_inverse_transforms[i] * vec4(world_position, 1.0)).xyz;
-		if (all(lessThanEqual(abs(local_position), exclusion_half_sizes[i]))) {
-			discard;
-		}
+	if (precipitation_sheltered(world_position, fall_direction)) {
+		discard;
 	}
 
 	float instance_alpha = clamp(instance_custom_data.g, 0.0, 1.0);
