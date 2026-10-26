@@ -235,6 +235,46 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
 ## Flakes to a cell of the field, relative to the default
 @export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
 
+@export_group("Ground")
+## World seconds a second of the weather on the ground takes (the game's time scale): how fast the
+## snow settles and melts and the ground wets and dries
+@export_range(0.0, 1000.0, 0.01, "or_greater") var weather_time_scale: float = 1.0:
+    set(value):
+        weather_time_scale = maxf(value, 0.0)
+        _weather_input_changed()
+## The ground's snow cover (0 - 1): set it to start a scenario under snow; the weather changes it
+@export_range(0.0, 1.0, 0.001) var snow_cover: float = 0.0:
+    set(value):
+        snow_cover = clampf(value, 0.0, 1.0)
+        if not _syncing_ground:
+            _push_ground_state()
+## How wet the ground is (0 - 1); the weather changes it
+@export_range(0.0, 1.0, 0.001) var wetness: float = 0.0:
+    set(value):
+        wetness = clampf(value, 0.0, 1.0)
+        if not _syncing_ground:
+            _push_ground_state()
+## World hours a heavy snowfall takes to cover the ground
+@export_range(0.05, 48.0, 0.05, "suffix:h") var snow_accumulation_hours: float = 1.0:
+    set(value):
+        snow_accumulation_hours = value
+        _weather_input_changed()
+## The cover a degree above freezing melts in a world hour
+@export_range(0.0, 2.0, 0.001) var snow_melt_rate: float = 0.05:
+    set(value):
+        snow_melt_rate = value
+        _weather_input_changed()
+## World hours a heavy rain takes to soak the ground
+@export_range(0.01, 12.0, 0.01, "suffix:h") var wetting_hours: float = 0.25:
+    set(value):
+        wetting_hours = value
+        _weather_input_changed()
+## World hours the soaked ground takes to dry at about 10 degrees
+@export_range(0.1, 72.0, 0.1, "suffix:h") var drying_hours: float = 3.0:
+    set(value):
+        drying_hours = value
+        _weather_input_changed()
+
 @export_group("Precipitation Field")
 @export_range(0.1, 4.0, 0.05) var near_field_spacing: float = 0.8
 @export_range(0.1, 4.0, 0.05) var mid_field_spacing: float = 1.35
@@ -341,6 +381,7 @@ var _snow_mid: PrecipitationMesh
 ## How far the wind has carried the snow, summed up
 var _snow_drift: Vector3 = Vector3.ZERO
 var _current_snow_fraction: float = 0.0
+var _syncing_ground: bool = false
 var _last_emitted_snow: float = -1.0
 var _last_emitted_local_snow: float = -1.0
 var _near_precipitation_debug_material: StandardMaterial3D
@@ -393,6 +434,7 @@ func _ready() -> void:
     _refresh_environment_cache()
     _lightning_rng.randomize()
     _push_weather_server_settings()
+    _push_ground_state()
     _push_precipitation_probe_config()
     _ensure_precipitation_field_nodes()
     _apply_weather_state(true)
@@ -483,6 +525,11 @@ func _validate_property(property: Dictionary) -> void:
         property["hint_string"] = "%.1f,%.1f,0.1,suffix:°F" % [limits.x * 1.8 + 32.0, limits.y * 1.8 + 32.0]
     else:
         property["hint_string"] = "%.1f,%.1f,0.1,suffix:°C" % [limits.x, limits.y]
+
+
+func _push_ground_state() -> void:
+    if is_inside_tree():
+        WeatherServer.set_ground_state(get_world_3d(), snow_cover, wetness)
 
 
 func _weather_input_changed() -> void:
@@ -626,6 +673,11 @@ func _push_weather_server_settings() -> void:
         "precipitation_intensity": precipitation_intensity,
         "snow_fraction": get_snow_fraction(),
         "air_temperature": get_air_temperature_celsius(),
+        "time_scale": weather_time_scale,
+        "snow_accumulation_hours": snow_accumulation_hours,
+        "snow_melt_rate": snow_melt_rate,
+        "wetting_hours": wetting_hours,
+        "drying_hours": drying_hours,
         "cloud_density": cloud_density,
         "cloud_overcast_intensity": cloud_overcast_intensity,
         "storm_intensity": storm_intensity,
@@ -663,6 +715,11 @@ func _apply_weather_state_snapshot(state: Dictionary) -> void:
     _current_storm_fog_intensity_input = clampf(float(state.get("storm_fog_intensity_input", storm_fog_intensity)), 0.0, 1.0)
     _current_local_precipitation = clampf(float(state.get("local_precipitation", _current_global_precipitation)), 0.0, 1.0)
     _current_snow_fraction = clampf(float(state.get("snow_fraction", get_snow_fraction())), 0.0, 1.0)
+    # the inspector shows the ground as the weather changes it
+    _syncing_ground = true
+    snow_cover = float(state.get("snow_cover", snow_cover))
+    wetness = float(state.get("wetness", wetness))
+    _syncing_ground = false
     _current_storm_factor = clampf(float(state.get("storm_factor", 0.0)), 0.0, 1.0)
     _current_shelter_factor = clampf(float(state.get("shelter_factor", 0.0)), 0.0, 1.0)
     _current_local_emission_scale = clampf(float(state.get("local_emission_scale", 1.0)), 0.0, 1.0)

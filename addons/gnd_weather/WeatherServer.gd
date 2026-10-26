@@ -12,6 +12,16 @@ const WIND_TURBULENCE_SETTING := &"shader_globals/gnd_wind_turbulence"
 const WIND_PATTERN_SETTING := &"shader_globals/gnd_wind_pattern"
 const WIND_STRENGTH_GLOBAL := &"gnd_wind_strength"
 const WIND_TURBULENCE_GLOBAL := &"gnd_wind_turbulence"
+## The ground's state for materials (weather_surface.gdshaderinc): snow cover and wetness 0 - 1,
+## the air's temperature in degrees Celsius
+const SNOW_COVER_GLOBAL := &"gnd_snow_cover"
+const WETNESS_GLOBAL := &"gnd_wetness"
+const AIR_TEMPERATURE_GLOBAL := &"gnd_air_temperature"
+const GROUND_GLOBAL_DEFAULTS := {
+    &"gnd_snow_cover": 0.0,
+    &"gnd_wetness": 0.0,
+    &"gnd_air_temperature": 10.0,
+}
 const VISIBLE_PRECIPITATION_PROBE_REFERENCE_DISTANCE := 8.0
 const PRECIPITATION_FIELD_FEATHER_RENDER_CUTOFF := 0.24
 const PRECIPITATION_PROBE_SUPPRESSIVE_FEATHER_BLEND_START := 0.28
@@ -65,6 +75,14 @@ static func _make_default_weather_state() -> Dictionary:
         "shelter_factor": 0.0,
         "local_emission_scale": 1.0,
         "wind_time": 0.0,
+        # the ground, which the weather changes over the world's time
+        "time_scale": 1.0,
+        "snow_cover": 0.0,
+        "wetness": 0.0,
+        "snow_accumulation_hours": 1.0,
+        "snow_melt_rate": 0.05,
+        "wetting_hours": 0.25,
+        "drying_hours": 3.0,
         "precipitation_volume_active_distance": INF,
     }
 
@@ -241,6 +259,12 @@ static func configure_weather_state(world_3d: World3D, settings: Dictionary) -> 
 
     if settings.has("air_temperature"):
         state["air_temperature"] = float(settings["air_temperature"])
+    for key in ["time_scale", "snow_melt_rate"]:
+        if settings.has(key):
+            state[key] = maxf(float(settings[key]), 0.0)
+    for key in ["snow_accumulation_hours", "wetting_hours", "drying_hours"]:
+        if settings.has(key):
+            state[key] = maxf(float(settings[key]), 0.001)
     for key in ["precipitation_intensity", "snow_fraction", "cloud_density", "cloud_overcast_intensity", "storm_intensity",
             "storm_fog_intensity", "sheltered_volumetric_emission_scale"]:
         if settings.has(key):
@@ -286,8 +310,73 @@ static func update_weather_state(world_3d: World3D, delta: float) -> void:
     _refresh_weather_state(world_3d, state)
     if delta > 0.0:
         state["wind_time"] = float(state.get("wind_time", 0.0)) + delta * _get_weather_controlled_wind_speed_for_state(state, 1.0)
+        _advance_ground(state, delta * float(state.get("time_scale", 1.0)))
     _store_weather_state(world_3d, state)
     _apply_weather_controlled_wind(world_3d)
+    _apply_ground_globals(state)
+
+
+## Sets the ground's snow cover and wetness (0 - 1), e.g. as a scenario starts
+static func set_ground_state(world_3d: World3D, snow_cover: float, wetness: float) -> void:
+    var state := _ensure_weather_state(world_3d)
+    if state.is_empty():
+        return
+    state["snow_cover"] = clampf(snow_cover, 0.0, 1.0)
+    state["wetness"] = clampf(wetness, 0.0, 1.0)
+    _store_weather_state(world_3d, state)
+    _apply_ground_globals(state)
+
+
+## world_seconds of the weather on the ground: the snow settles below freezing (a wet one hardly
+## above it) and melts above it, the faster the warmer and in rain; the rain and the melt wet the
+## ground, which dries the faster the warmer, slowly even in a frost
+static func _advance_ground(state: Dictionary, world_seconds: float) -> void:
+    if world_seconds <= 0.0:
+        return
+    var hours := world_seconds / 3600.0
+    var precipitation := clampf(float(state.get("global_precipitation", 0.0)), 0.0, 1.0)
+    var snow := clampf(float(state.get("snow_fraction", 0.0)), 0.0, 1.0)
+    var temperature := float(state.get("air_temperature", 10.0))
+    var snowfall := precipitation * snow
+    var rainfall := precipitation * (1.0 - snow)
+    var cover := float(state.get("snow_cover", 0.0))
+    var wetness := float(state.get("wetness", 0.0))
+
+    var settling := 1.0 - clampf((temperature - 1.0) / 2.0, 0.0, 1.0)
+    cover += snowfall * settling * hours / float(state.get("snow_accumulation_hours", 1.0))
+    var melt := 0.0
+    if temperature > 0.0:
+        melt = minf(cover, hours * float(state.get("snow_melt_rate", 0.05)) * temperature * (1.0 + rainfall * 2.0))
+    cover -= melt
+
+    wetness += rainfall * hours / float(state.get("wetting_hours", 0.25)) + melt * 2.0
+    if rainfall < 0.01:
+        wetness -= hours / float(state.get("drying_hours", 3.0)) * clampf((temperature + 5.0) / 15.0, 0.2, 2.0)
+    state["snow_cover"] = clampf(cover, 0.0, 1.0)
+    state["wetness"] = clampf(wetness, 0.0, 1.0)
+
+
+static func _apply_ground_globals(state: Dictionary) -> void:
+    _ensure_ground_globals()
+    RenderingServer.global_shader_parameter_set(SNOW_COVER_GLOBAL, float(state.get("snow_cover", 0.0)))
+    RenderingServer.global_shader_parameter_set(WETNESS_GLOBAL, float(state.get("wetness", 0.0)))
+    RenderingServer.global_shader_parameter_set(AIR_TEMPERATURE_GLOBAL, float(state.get("air_temperature", 10.0)))
+
+
+static var _ground_globals_ready := false
+
+
+## The ground's shader globals, where the project does not have them (an exported game whose
+## project.godot never got them): materials including weather_surface.gdshaderinc need them
+static func _ensure_ground_globals() -> void:
+    if _ground_globals_ready:
+        return
+    # by the project settings: asking the RenderingServer for its globals stalls it, and it says so
+    for global_name: StringName in GROUND_GLOBAL_DEFAULTS:
+        if not ProjectSettings.has_setting("shader_globals/" + String(global_name)):
+            RenderingServer.global_shader_parameter_add(
+                global_name, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, GROUND_GLOBAL_DEFAULTS[global_name])
+    _ground_globals_ready = true
 
 
 static func get_weather_state(world_3d: World3D) -> Dictionary:
@@ -300,6 +389,8 @@ static func get_weather_state(world_3d: World3D) -> Dictionary:
         "global_precipitation": float(state.get("global_precipitation", 0.0)),
         "snow_fraction": float(state.get("snow_fraction", 0.0)),
         "air_temperature": float(state.get("air_temperature", 10.0)),
+        "snow_cover": float(state.get("snow_cover", 0.0)),
+        "wetness": float(state.get("wetness", 0.0)),
         "cloud_density": float(state.get("cloud_density", 0.0)),
         "cloud_overcast_intensity_input": float(state.get("cloud_overcast_intensity", 0.0)),
         "storm_intensity_input": float(state.get("storm_intensity", 0.0)),
@@ -351,6 +442,12 @@ static func ensure_wind_project_settings() -> void:
             "value": 1.0,
         })
         dirty = true
+
+    for global_name: StringName in GROUND_GLOBAL_DEFAULTS:
+        var setting := "shader_globals/" + String(global_name)
+        if not ProjectSettings.has_setting(setting):
+            ProjectSettings.set_setting(setting, {"type": "float", "value": GROUND_GLOBAL_DEFAULTS[global_name]})
+            dirty = true
 
     if not ProjectSettings.has_setting(String(WIND_PATTERN_SETTING)):
         ProjectSettings.set_setting(String(WIND_PATTERN_SETTING), {

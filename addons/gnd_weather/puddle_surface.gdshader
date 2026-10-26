@@ -8,6 +8,13 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_linear_mipmap, repe
 uniform vec4 shallow_color : source_color = vec4(0.11, 0.15, 0.13, 1.0);
 uniform vec4 deep_color : source_color = vec4(0.03, 0.06, 0.07, 1.0);
 uniform float rain_strength : hint_range(0.0, 1.0) = 0.0;
+// from the weather (PuddleSurface3D): how full it is (a dry puddle shrinks to its deepest part and
+// goes), ice over it, snow on it
+uniform float water_level : hint_range(0.0, 1.0) = 1.0;
+uniform float frozen : hint_range(0.0, 1.0) = 0.0;
+uniform float snow_cover : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 ice_tint : source_color = vec3(0.78, 0.84, 0.9);
+uniform vec3 snow_albedo : source_color = vec3(0.86, 0.88, 0.92);
 uniform float rain_ripple_threshold : hint_range(0.0, 1.0) = 0.12;
 uniform float rain_wave_threshold : hint_range(0.0, 1.0) = 0.45;
 uniform float puddle_alpha_cutoff : hint_range(0.0, 1.0) = 0.07;
@@ -116,7 +123,8 @@ float water_height(vec2 uv, float time_value) {
     if (mask <= 0.001) {
         return 0.0;
     }
-    float waves = primary_wave_height(uv, time_value) + secondary_wave_height(uv, time_value);
+    // ice does not ripple
+    float waves = (primary_wave_height(uv, time_value) + secondary_wave_height(uv, time_value)) * (1.0 - frozen);
     float ripples = ripple_height(uv, time_value);
     return (waves + ripples) * mask;
 }
@@ -124,7 +132,9 @@ float water_height(vec2 uv, float time_value) {
 
 void fragment() {
     float mask = sample_mask_alpha(UV);
-    if (mask < puddle_alpha_cutoff) {
+    // drying, only the deeper part of the mask still holds water
+    float cutoff = mix(1.02, puddle_alpha_cutoff, smoothstep(0.05, 0.6, water_level));
+    if (mask < cutoff) {
         discard;
     }
 
@@ -186,4 +196,15 @@ void fragment() {
     float roughness = surface_roughness;
     roughness += edge_blend * 0.16;
     ROUGHNESS = clamp(roughness, 0.03, 0.32);
+
+    // ice: a pale, still sheet over the water
+    EMISSION = mix(EMISSION, EMISSION * 0.55 + ice_tint * 0.04, frozen);
+    ALBEDO = mix(ALBEDO, ice_tint * 0.35, frozen);
+    ROUGHNESS = mix(ROUGHNESS, 0.12, frozen);
+    // snow lying on it hides it, the more the thicker
+    float snowed = smoothstep(0.15, 0.55, snow_cover) * mix(0.6, 1.0, frozen);
+    ALBEDO = mix(ALBEDO, snow_albedo, snowed);
+    EMISSION *= 1.0 - snowed;
+    SPECULAR *= 1.0 - snowed;
+    ROUGHNESS = mix(ROUGHNESS, 0.8, snowed);
 }
