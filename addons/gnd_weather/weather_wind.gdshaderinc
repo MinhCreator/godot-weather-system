@@ -22,10 +22,10 @@ vec3 gnd_wind_gust(vec2 ground_position, vec2 wind, float strength, float gust_s
 	return vec3(shove.x, side_wave * strength * 0.12, shove.y);
 }
 
-// The eddies: a thing whirled round a small loop of its own (seed and detail 0 - 1 its own), by up
-// to amplitude metres, the faster the gustier
+// The eddies: a thing drawn round a slow, wide loop of its own (seed and detail 0 - 1 its own), by
+// up to amplitude metres, each loop taking some 10 - 25 s
 vec3 gnd_wind_eddy(float seed, float detail, float amplitude, float time) {
-	float eddy = time * mix(1.1, 2.9, fract(seed * 7.31)) + seed * 6.2832;
+	float eddy = time * mix(0.25, 0.6, fract(seed * 7.31)) + seed * 6.2832;
 	return amplitude * mix(0.4, 1.0, detail) * vec3(sin(eddy), 0.45 * sin(eddy * 1.37 + 1.7), cos(eddy * 0.91 + 0.6));
 }
 
@@ -55,8 +55,8 @@ vec3 gnd_wind_at(vec3 world_position) {
 	vec3 shove = gnd_wind_gust(world_position.xz, wind, gnd_wind_gust_strength, gnd_wind_gust_size, TIME);
 	vec2 along = wind / wind_speed;
 	float gusting = dot(shove.xz, along) * max(wind_speed, 1.0) / max(gnd_wind_gust_size, 0.1);
-	// the eddies turn it by up to some 25 degrees, over a few metres
-	float turn = gnd_wind_turbulence * 0.45 * sin(world_position.x * 0.37 + TIME * 0.9) * cos(world_position.z * 0.29 - TIME * 0.7);
+	// the eddies turn it by up to some 15 degrees, over ten metres or so, slowly
+	float turn = gnd_wind_turbulence * 0.25 * sin(world_position.x * 0.21 + TIME * 0.23) * cos(world_position.z * 0.17 - TIME * 0.19);
 	vec2 turned = vec2(along.x * cos(turn) - along.y * sin(turn), along.x * sin(turn) + along.y * cos(turn));
 	vec2 velocity = turned * max(wind_speed + gusting, 0.0);
 	return vec3(velocity.x, 0.0, velocity.y);

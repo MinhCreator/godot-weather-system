@@ -1502,7 +1502,7 @@ func get_wind_gust_strength() -> float:
 
 ## How far the wind's eddies whirl things about, in metres
 func get_wind_eddy_strength() -> float:
-    return global_wind_turbulence * clampf(maxf(_get_wind_speed(), 0.0) / 6.0, 0.05, 2.0) * 0.8
+    return global_wind_turbulence * clampf(maxf(_get_wind_speed(), 0.0) / 6.0, 0.05, 2.0) * 0.35
 
 
 ## How much a heavy snow takes the view away (0 - 1), as it is now
