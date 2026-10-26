@@ -3,13 +3,19 @@ class_name WeatherNode
 extends Node3D
 
 signal thunder(strength: float)
-signal precipitation_strength_changed(strength: float)
-signal precipitation_local_strength_changed(strength: float)
+## The precipitation everywhere (0 - 1) and how much of it is snow (0 rain - 1 snow): the rain's own
+## is strength * (1 - snow)
+signal precipitation_strength_changed(strength: float, snow: float)
+## The same where the camera is, less under a shelter (PrecipitationVolume)
+signal precipitation_local_strength_changed(strength: float, snow: float)
 signal wind_changed(speed: float, direction: Vector2)
 
 const RAIN_STREAK_SHADER := preload("./precipitation_rain.gdshader")
+const SNOW_SHADER := preload("./precipitation_snow.gdshader")
 const NEAR_FIELD_NAME := "RainNear"
 const MID_FIELD_NAME := "RainMid"
+const SNOW_NEAR_FIELD_NAME := "SnowNear"
+const SNOW_MID_FIELD_NAME := "SnowMid"
 const PRECIPITATION_FIELD_COUNT_REDUCTION_SPACING_SCALE := 2.0
 const PRECIPITATION_FIELD_WIDTH_SCALE := 1.5
 const LIGHTNING_ROLL_INTERVAL_SEC := 0.1
@@ -35,6 +41,29 @@ const MAX_PRECIPITATION_EXCLUSION_VOLUMES := 4
             _push_weather_server_settings()
             _apply_weather_state(true)
             _refresh_editor_preview()
+## How much of the precipitation is snow: 0 rain, 1 snow, between them sleet. Unless
+## snow_from_temperature works it out of air_temperature instead.
+@export_range(0.0, 1.0, 0.001) var precipitation_snow: float = 0.0:
+    set(value):
+        precipitation_snow = clampf(value, 0.0, 1.0)
+        _weather_input_changed()
+## Snow below snow_temperature_max, rain above rain_temperature_min, sleet between them
+@export var snow_from_temperature: bool = false:
+    set(value):
+        snow_from_temperature = value
+        _weather_input_changed()
+@export_range(-50.0, 50.0, 0.1, "suffix:°C") var air_temperature: float = 10.0:
+    set(value):
+        air_temperature = value
+        _weather_input_changed()
+@export_range(-10.0, 10.0, 0.1, "suffix:°C") var snow_temperature_max: float = -0.5:
+    set(value):
+        snow_temperature_max = value
+        _weather_input_changed()
+@export_range(-10.0, 10.0, 0.1, "suffix:°C") var rain_temperature_min: float = 2.0:
+    set(value):
+        rain_temperature_min = value
+        _weather_input_changed()
 @export_range(0.0, 1.0, 0.001) var cloud_density: float = 0.0:
     set(value):
         cloud_density = clampf(value, 0.0, 1.0)
@@ -170,6 +199,25 @@ const MAX_PRECIPITATION_EXCLUSION_VOLUMES := 4
         _sync_precipitation_materials()
         _refresh_editor_preview()
 
+@export_group("Snow")
+@export var near_snow_color: Color = Color(1.0, 1.0, 1.0, 0.85):
+    set(value):
+        near_snow_color = value
+        _refresh_editor_preview()
+@export var mid_snow_color: Color = Color(0.94, 0.96, 1.0, 0.6):
+    set(value):
+        mid_snow_color = value
+        _refresh_editor_preview()
+## A flake's size, in metres (the mid layer's are smaller)
+@export_range(0.002, 0.08, 0.001, "suffix:m") var snow_flake_size: float = 0.014
+@export_range(0.1, 5.0, 0.01, "suffix:m/s") var snow_fall_speed: float = 1.0
+## How far the flakes sway to the sides
+@export_range(0.0, 1.5, 0.01, "suffix:m") var snow_sway: float = 0.25
+## Metres a second the snow drifts at per unit of wind speed
+@export_range(0.0, 10.0, 0.01) var snow_wind_drift: float = 1.5
+## Flakes to a cell of the field, relative to the default
+@export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
+
 @export_group("Precipitation Field")
 @export_range(0.1, 4.0, 0.05) var near_field_spacing: float = 0.8
 @export_range(0.1, 4.0, 0.05) var mid_field_spacing: float = 1.35
@@ -270,6 +318,13 @@ const MAX_PRECIPITATION_EXCLUSION_VOLUMES := 4
 
 var _rain_near: PrecipitationMesh
 var _rain_mid: PrecipitationMesh
+var _snow_near: PrecipitationMesh
+var _snow_mid: PrecipitationMesh
+## How far the wind has carried the snow, summed up
+var _snow_drift: Vector3 = Vector3.ZERO
+var _current_snow_fraction: float = 0.0
+var _last_emitted_snow: float = -1.0
+var _last_emitted_local_snow: float = -1.0
 var _near_precipitation_debug_material: StandardMaterial3D
 var _mid_precipitation_debug_material: StandardMaterial3D
 var _precipitation_mesh_debug_preview_enabled: bool = false
@@ -347,6 +402,7 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+    _advance_snow_drift(delta)
     _update_follow_position()
     _update_weather_observer()
     WeatherServer.update_weather_state(get_world_3d(), delta)
@@ -359,6 +415,28 @@ func _process(delta: float) -> void:
 
 func set_precipitation_intensity(value: float) -> void:
     precipitation_intensity = value
+
+
+func set_precipitation_snow(value: float) -> void:
+    precipitation_snow = value
+
+
+func set_air_temperature(value: float) -> void:
+    air_temperature = value
+
+
+## How much of the precipitation is snow (0 - 1): precipitation_snow, or out of air_temperature
+func get_snow_fraction() -> float:
+    if not snow_from_temperature:
+        return precipitation_snow
+    return 1.0 - _smooth_factor(air_temperature, snow_temperature_max, maxf(rain_temperature_min, snow_temperature_max + 0.01))
+
+
+func _weather_input_changed() -> void:
+    if is_inside_tree():
+        _push_weather_server_settings()
+        _apply_weather_state(true)
+        _refresh_editor_preview()
 
 
 func set_cloud_density(value: float) -> void:
@@ -493,6 +571,8 @@ func _push_weather_server_settings() -> void:
     )
     WeatherServer.configure_weather_state(get_world_3d(), {
         "precipitation_intensity": precipitation_intensity,
+        "snow_fraction": get_snow_fraction(),
+        "air_temperature": air_temperature,
         "cloud_density": cloud_density,
         "cloud_overcast_intensity": cloud_overcast_intensity,
         "storm_intensity": storm_intensity,
@@ -529,6 +609,7 @@ func _apply_weather_state_snapshot(state: Dictionary) -> void:
     _current_storm_intensity_input = clampf(float(state.get("storm_intensity_input", storm_intensity)), 0.0, 1.0)
     _current_storm_fog_intensity_input = clampf(float(state.get("storm_fog_intensity_input", storm_fog_intensity)), 0.0, 1.0)
     _current_local_precipitation = clampf(float(state.get("local_precipitation", _current_global_precipitation)), 0.0, 1.0)
+    _current_snow_fraction = clampf(float(state.get("snow_fraction", get_snow_fraction())), 0.0, 1.0)
     _current_storm_factor = clampf(float(state.get("storm_factor", 0.0)), 0.0, 1.0)
     _current_shelter_factor = clampf(float(state.get("shelter_factor", 0.0)), 0.0, 1.0)
     _current_local_emission_scale = clampf(float(state.get("local_emission_scale", 1.0)), 0.0, 1.0)
@@ -645,6 +726,8 @@ func _get_follow_target() -> Node3D:
 func _ensure_precipitation_field_nodes() -> void:
     _rain_near = _ensure_precipitation_mesh(NEAR_FIELD_NAME, PrecipitationMesh.Kind.RAIN, PrecipitationMesh.Layer.NEAR, RAIN_STREAK_SHADER)
     _rain_mid = _ensure_precipitation_mesh(MID_FIELD_NAME, PrecipitationMesh.Kind.RAIN, PrecipitationMesh.Layer.MID, RAIN_STREAK_SHADER)
+    _snow_near = _ensure_precipitation_mesh(SNOW_NEAR_FIELD_NAME, PrecipitationMesh.Kind.SNOW, PrecipitationMesh.Layer.NEAR, SNOW_SHADER)
+    _snow_mid = _ensure_precipitation_mesh(SNOW_MID_FIELD_NAME, PrecipitationMesh.Kind.SNOW, PrecipitationMesh.Layer.MID, SNOW_SHADER)
     _sync_precipitation_materials()
 
 
@@ -667,7 +750,7 @@ func _ensure_precipitation_mesh(
 ## Every precipitation layer there is
 func _get_precipitation_meshes() -> Array[PrecipitationMesh]:
     var meshes: Array[PrecipitationMesh] = []
-    for mesh in [_rain_near, _rain_mid]:
+    for mesh in [_rain_near, _rain_mid, _snow_near, _snow_mid]:
         if mesh != null:
             meshes.append(mesh)
     return meshes
@@ -789,8 +872,9 @@ func _update_precipitation_rendering() -> void:
     var global_intensity := _current_global_precipitation
     var local_intensity := _current_local_precipitation
     var render_intensity := maxf(global_intensity, local_intensity)
-    _emit_precipitation_strength_changed(global_intensity)
-    _emit_local_precipitation_strength_changed(local_intensity)
+    var snow := _current_snow_fraction
+    _emit_precipitation_strength_changed(global_intensity, snow)
+    _emit_local_precipitation_strength_changed(local_intensity, snow)
 
     var camera := _get_follow_target() as Camera3D
     if camera == null or render_intensity <= 0.0:
@@ -798,7 +882,21 @@ func _update_precipitation_rendering() -> void:
         return
 
     _push_precipitation_exclusion_volumes()
-    _update_rain_layers(camera, render_intensity, global_intensity)
+    # sleet is both at once, each as heavy as its share
+    var rain_intensity := render_intensity * (1.0 - snow)
+    var snow_intensity := render_intensity * snow
+    if rain_intensity > 0.0001:
+        _update_rain_layers(camera, rain_intensity, global_intensity)
+    else:
+        for mesh in [_rain_near, _rain_mid]:
+            if mesh != null:
+                mesh.clear()
+    if snow_intensity > 0.0001:
+        _update_snow_layers(camera, snow_intensity, global_intensity)
+    else:
+        for mesh in [_snow_near, _snow_mid]:
+            if mesh != null:
+                mesh.clear()
 
 
 func _update_rain_layers(camera: Camera3D, render_intensity: float, global_intensity: float) -> void:
@@ -860,25 +958,106 @@ func _update_rain_layer(
     mesh.fill(field_state, global_position, card_basis)
 
 
+func _update_snow_layers(camera: Camera3D, snow_intensity: float, global_intensity: float) -> void:
+    _update_snow_layer(_snow_near, camera, snow_intensity, global_intensity, near_emission_extents, near_field_spacing, near_field_jitter, near_layer_speed_multiplier)
+    if not mid_layer_enabled:
+        if _snow_mid != null:
+            _snow_mid.clear()
+        return
+    _update_snow_layer(_snow_mid, camera, snow_intensity, global_intensity, mid_emission_extents, mid_field_spacing, mid_field_jitter, mid_layer_speed_multiplier)
+
+
+func _update_snow_layer(
+    mesh: PrecipitationMesh,
+    camera: Camera3D,
+    snow_intensity: float,
+    base_strength: float,
+    extents: Vector3,
+    base_spacing: float,
+    jitter: float,
+    speed_multiplier: float
+) -> void:
+    if mesh == null:
+        return
+    var is_mid := mesh.is_mid()
+    var layer_intensity: float = _smooth_factor(snow_intensity, 0.2, 0.8) if is_mid else _smooth_factor(snow_intensity, 0.0, 0.3)
+    if layer_intensity <= 0.001:
+        mesh.clear()
+        return
+    var card_height: float = _get_precipitation_field_card_height(extents, layer_intensity, is_mid)
+    var spacing: float = _get_precipitation_field_spacing(base_spacing, camera)
+    var view_origin := camera.global_position
+    var center_y := _get_precipitation_field_center_y(view_origin.y, card_height)
+    var field_state: Dictionary = mesh.get_field_state(
+        get_world_3d(),
+        get_instance_id(),
+        camera,
+        camera.global_transform,
+        view_origin,
+        view_origin.y + 1.0,
+        center_y,
+        base_strength,
+        extents,
+        spacing,
+        jitter,
+        Vector3.DOWN,
+        card_height * 0.5
+    )
+    if int(field_state.get("count", 0)) <= 0:
+        mesh.clear()
+        return
+
+    var box_extents := Vector3(extents.x, card_height * 0.5, extents.z)
+    # the drift wraps around in the box just as the flakes do, which keeps it small
+    var wrapped_drift := Vector3(
+        fposmod(_snow_drift.x, box_extents.x * 2.0),
+        fposmod(_snow_drift.y, box_extents.y * 2.0),
+        fposmod(_snow_drift.z, box_extents.z * 2.0)
+    )
+    mesh.set_card(1.0, 1.0, extents, card_height)
+    mesh.set_shader_parameter(&"tint", mid_snow_color if is_mid else near_snow_color)
+    mesh.set_shader_parameter(&"flake_size", snow_flake_size * (0.8 if is_mid else 1.0))
+    mesh.set_shader_parameter(&"fall_speed", snow_fall_speed * maxf(speed_multiplier, 0.1))
+    mesh.set_shader_parameter(&"box_center_height", center_y - view_origin.y)
+    mesh.set_shader_parameter(&"box_extents", box_extents)
+    mesh.set_shader_parameter(&"sway", snow_sway)
+    mesh.set_shader_parameter(&"drift", wrapped_drift)
+    mesh.set_shader_parameter(&"layer_alpha", layer_intensity)
+    var per_cell := roundi(lerpf(2.0, 6.0, layer_intensity) * (1.0 if is_mid else 1.6) * snow_density)
+    mesh.fill(field_state, global_position, Basis.IDENTITY, per_cell, spacing)
+
+
+func _advance_snow_drift(delta: float) -> void:
+    if delta <= 0.0:
+        return
+    var direction := _get_wind_direction()
+    if direction.length_squared() <= 0.0001:
+        return
+    direction = direction.normalized()
+    _snow_drift += Vector3(direction.x, 0.0, direction.y) * maxf(_get_wind_speed(), 0.0) * snow_wind_drift * delta
+
+
 func _invalidate_precipitation_field_state_cache() -> void:
     for mesh in _get_precipitation_meshes():
         mesh.invalidate_field_cache()
 
 
-func _emit_precipitation_strength_changed(strength: float) -> void:
+func _emit_precipitation_strength_changed(strength: float, snow: float) -> void:
     var clamped_strength := clampf(strength, 0.0, 1.0)
-    if absf(_last_emitted_precipitation_strength - clamped_strength) <= 0.0001:
+    if absf(_last_emitted_precipitation_strength - clamped_strength) <= 0.0001 and absf(_last_emitted_snow - snow) <= 0.0001:
         return
     _last_emitted_precipitation_strength = clamped_strength
-    precipitation_strength_changed.emit(clamped_strength)
+    _last_emitted_snow = snow
+    precipitation_strength_changed.emit(clamped_strength, snow)
 
 
-func _emit_local_precipitation_strength_changed(strength: float) -> void:
+func _emit_local_precipitation_strength_changed(strength: float, snow: float) -> void:
     var clamped_strength := clampf(strength, 0.0, 1.0)
-    if absf(_last_emitted_local_precipitation_strength - clamped_strength) <= 0.0001:
+    if absf(_last_emitted_local_precipitation_strength - clamped_strength) <= 0.0001 and absf(_last_emitted_local_snow - snow) <= 0.0001:
         return
     _last_emitted_local_precipitation_strength = clamped_strength
-    precipitation_local_strength_changed.emit(clamped_strength)
+    _last_emitted_local_snow = snow
+    precipitation_local_strength_changed.emit(clamped_strength, snow)
 
 
 func _emit_current_wind_changed() -> void:

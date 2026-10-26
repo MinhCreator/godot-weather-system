@@ -45,6 +45,8 @@ static var _global_wind_turbulence: float = 1.0
 static func _make_default_weather_state() -> Dictionary:
     return {
         "precipitation_intensity": 0.0,
+        "snow_fraction": 0.0,
+        "air_temperature": 10.0,
         "cloud_density": 0.0,
         "cloud_overcast_intensity": 0.0,
         "storm_intensity": 0.0,
@@ -237,7 +239,9 @@ static func configure_weather_state(world_3d: World3D, settings: Dictionary) -> 
     if state.is_empty():
         return
 
-    for key in ["precipitation_intensity", "cloud_density", "cloud_overcast_intensity", "storm_intensity",
+    if settings.has("air_temperature"):
+        state["air_temperature"] = float(settings["air_temperature"])
+    for key in ["precipitation_intensity", "snow_fraction", "cloud_density", "cloud_overcast_intensity", "storm_intensity",
             "storm_fog_intensity", "sheltered_volumetric_emission_scale"]:
         if settings.has(key):
             state[key] = clampf(float(settings[key]), 0.0, 1.0)
@@ -294,6 +298,8 @@ static func get_weather_state(world_3d: World3D) -> Dictionary:
         return {}
     return {
         "global_precipitation": float(state.get("global_precipitation", 0.0)),
+        "snow_fraction": float(state.get("snow_fraction", 0.0)),
+        "air_temperature": float(state.get("air_temperature", 10.0)),
         "cloud_density": float(state.get("cloud_density", 0.0)),
         "cloud_overcast_intensity_input": float(state.get("cloud_overcast_intensity", 0.0)),
         "storm_intensity_input": float(state.get("storm_intensity", 0.0)),

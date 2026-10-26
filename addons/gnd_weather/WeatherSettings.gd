@@ -20,6 +20,13 @@ const PROPERTIES: Array[StringName] = [
     &"rain_roughness",
     &"rain_specular_fade_start",
     &"rain_specular_fade_end",
+    &"near_snow_color",
+    &"mid_snow_color",
+    &"snow_flake_size",
+    &"snow_fall_speed",
+    &"snow_sway",
+    &"snow_wind_drift",
+    &"snow_density",
     &"precipitation_probe_max_count",
     &"precipitation_probe_distance",
 ]

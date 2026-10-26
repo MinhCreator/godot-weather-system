@@ -157,34 +157,50 @@ func get_field_state(
     return field_state
 
 
-## Puts an instance on every cell of field_state, relative to origin (the owner's position), turned
-## by card_basis and scaled by 0.85 - 1.15 by its variation
-func fill(field_state: Dictionary, origin: Vector3, card_basis: Basis) -> void:
+## Puts instances on the cells of field_state, relative to origin (the owner's position), turned by
+## card_basis and scaled by 0.85 - 1.15 by their variation. per_cell instances to a cell (the snow's
+## flakes) are spread over cell_spread metres of it, each a phase of the fall and a detail of its own.
+func fill(field_state: Dictionary, origin: Vector3, card_basis: Basis, per_cell: int = 1, cell_spread: float = 0.0) -> void:
     if multimesh == null:
         return
     var positions: PackedVector3Array = field_state.get("positions", PackedVector3Array())
     var custom_data: PackedColorArray = field_state.get("custom_data", PackedColorArray())
     var visible_count: int = int(field_state.get("count", 0))
+    per_cell = maxi(per_cell, 1)
     if visible_count <= 0:
         multimesh.visible_instance_count = 0
         return
-    if multimesh.instance_count != positions.size():
-        multimesh.instance_count = positions.size()
+    if multimesh.instance_count != positions.size() * per_cell:
+        multimesh.instance_count = positions.size() * per_cell
 
+    var write_index := 0
     for index in range(visible_count):
-        var instance_custom: Color = custom_data[index]
-        var instance_basis: Basis = card_basis.scaled(Vector3.ONE * lerpf(0.85, 1.15, instance_custom.b))
-        multimesh.set_instance_transform(index, Transform3D(instance_basis, positions[index] - origin))
-        multimesh.set_instance_custom_data(index, instance_custom)
-    multimesh.visible_instance_count = visible_count
+        var cell_custom: Color = custom_data[index]
+        var instance_basis: Basis = card_basis.scaled(Vector3.ONE * lerpf(0.85, 1.15, cell_custom.b))
+        for k in range(per_cell):
+            var instance_custom := cell_custom
+            var instance_position := positions[index] - origin
+            if per_cell > 1:
+                var seed := cell_custom.a * 31.7 + float(k) * 0.618034
+                instance_custom.r = fposmod(cell_custom.r + float(k) / float(per_cell), 1.0)
+                instance_custom.b = fposmod(cell_custom.b + seed * 0.37, 1.0)
+                instance_custom.a = fposmod(seed, 1.0)
+                instance_position += Vector3(
+                    fposmod(seed * 1.31, 1.0) - 0.5, 0.0, fposmod(seed * 2.17, 1.0) - 0.5
+                ) * cell_spread
+            multimesh.set_instance_transform(write_index, Transform3D(instance_basis, instance_position))
+            multimesh.set_instance_custom_data(write_index, instance_custom)
+            write_index += 1
+    multimesh.visible_instance_count = write_index
 
 
-## The card's size and the box it is drawn in (instances cover the extents, plus the card's height)
-func set_card(width: float, height: float, extents: Vector3) -> void:
+## The card's size and the box it is drawn in: the extents, and the card's height or, for a card
+## that moves itself (the snow's flakes), the height it moves over
+func set_card(width: float, height: float, extents: Vector3, drawn_height: float = -1.0) -> void:
     var card := get_card()
     if card != null:
         card.size = Vector2(width, height)
-    var local_height: float = maxf(height + 6.0, 8.0)
+    var local_height: float = maxf((height if drawn_height < 0.0 else drawn_height) + 6.0, 8.0)
     custom_aabb = AABB(
         Vector3(-extents.x - 4.0, -local_height * 0.5, -extents.z - 4.0),
         Vector3((extents.x + 4.0) * 2.0, local_height, (extents.z + 4.0) * 2.0)
