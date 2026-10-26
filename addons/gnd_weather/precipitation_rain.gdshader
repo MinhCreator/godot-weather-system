@@ -3,13 +3,10 @@ render_mode blend_premul_alpha, depth_draw_never, cull_disabled;
 
 uniform vec4 tint : source_color = vec4(0.84, 0.9, 1.0, 0.12);
 uniform float width_softness : hint_range(0.01, 0.8) = 0.22;
-uniform float tail_softness : hint_range(0.01, 1.0) = 0.55;
-uniform float center_bias : hint_range(0.0, 1.0) = 0.62;
 uniform float flow_speed : hint_range(0.0, 8.0) = 1.0;
 uniform float travel_distance : hint_range(0.0, 32.0) = 8.0;
 uniform float respawn_spread : hint_range(0.0, 4.0) = 0.35;
 uniform float streak_length_scale : hint_range(0.05, 2.0) = 1.0;
-uniform float intensity_alpha : hint_range(0.0, 1.0) = 1.0;
 uniform float blur_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float glow_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float intensity : hint_range(0.0, 1.0) = 0.47;
@@ -18,7 +15,7 @@ uniform float roughness : hint_range(0.0, 1.0) = 0.1;
 uniform float specular_fade_start : hint_range(0.0, 50.0) = 2.0;
 uniform float specular_fade_end : hint_range(0.1, 100.0) = 8.0;
 
-// Boxes (world-to-box transforms and half sizes) where rain is discarded; set by WeatherNode.
+// Boxes (world-to-box transforms and half sizes) where rain is discarded; set by PrecipitationMesh.
 const int MAX_EXCLUSIONS = 4;
 uniform int exclusion_count = 0;
 uniform mat4 exclusion_inverse_transforms[MAX_EXCLUSIONS];
@@ -108,8 +105,9 @@ void fragment() {
 	float opacity_alpha = clamp(intensity * 0.5, 0.1, 0.4);
 	float blur_visibility = mix(1.0, 0.42, blur_amount);
 	float blur_color_visibility = mix(1.0, 0.58, blur_amount);
-	ALBEDO = tint.rgb * ((core_alpha * intensity + blur_alpha * 0.18) * color_alpha * blur_color_visibility);
-	ALPHA = (core_alpha * intensity + blur_alpha * 0.1) * opacity_alpha * blur_visibility;
+	// thinned out where a PrecipitationVolume's feathered edge or a partial shelter takes the rain away
+	ALBEDO = tint.rgb * ((core_alpha * intensity + blur_alpha * 0.18) * color_alpha * blur_color_visibility) * instance_alpha;
+	ALPHA = (core_alpha * intensity + blur_alpha * 0.1) * opacity_alpha * blur_visibility * instance_alpha;
 	ROUGHNESS = roughness;
 	
 	// Z-buffer / Distance fade:

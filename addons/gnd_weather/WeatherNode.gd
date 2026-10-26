@@ -10,7 +10,6 @@ signal wind_changed(speed: float, direction: Vector2)
 const RAIN_STREAK_SHADER := preload("./precipitation_rain.gdshader")
 const NEAR_FIELD_NAME := "RainNear"
 const MID_FIELD_NAME := "RainMid"
-const PRECIPITATION_FIELD_RUNTIME_REFRESH_INTERVAL_MSEC := 250
 const PRECIPITATION_FIELD_COUNT_REDUCTION_SPACING_SCALE := 2.0
 const PRECIPITATION_FIELD_WIDTH_SCALE := 1.5
 const LIGHTNING_ROLL_INTERVAL_SEC := 0.1
@@ -269,12 +268,11 @@ const MAX_PRECIPITATION_EXCLUSION_VOLUMES := 4
             _push_weather_server_settings()
             _apply_weather_state(true)
 
-var _near_precipitation_field: MultiMeshInstance3D
-var _mid_precipitation_field: MultiMeshInstance3D
+var _rain_near: PrecipitationMesh
+var _rain_mid: PrecipitationMesh
 var _near_precipitation_debug_material: StandardMaterial3D
 var _mid_precipitation_debug_material: StandardMaterial3D
 var _precipitation_mesh_debug_preview_enabled: bool = false
-var _pushed_precipitation_exclusion_count: int = 0
 var _environment: Environment
 var _current_global_precipitation: float = 0.0
 var _current_cloud_density: float = 0.0
@@ -301,8 +299,6 @@ var _editor_preview_camera_transform: Transform3D = Transform3D.IDENTITY
 var _editor_preview_camera_transform_valid: bool = false
 var _precipitation_mesh_debug_near_tint: Color = Color.BLACK
 var _precipitation_mesh_debug_mid_tint: Color = Color.BLACK
-var _near_precipitation_field_state_cache: Dictionary = {}
-var _mid_precipitation_field_state_cache: Dictionary = {}
 
 
 func _notification(what: int) -> void:
@@ -647,71 +643,52 @@ func _get_follow_target() -> Node3D:
 
 
 func _ensure_precipitation_field_nodes() -> void:
-    if _near_precipitation_field == null:
-        _near_precipitation_field = _ensure_precipitation_field_node(NEAR_FIELD_NAME, near_rain_color)
-    if _mid_precipitation_field == null:
-        _mid_precipitation_field = _ensure_precipitation_field_node(MID_FIELD_NAME, mid_rain_color)
+    _rain_near = _ensure_precipitation_mesh(NEAR_FIELD_NAME, PrecipitationMesh.Kind.RAIN, PrecipitationMesh.Layer.NEAR, RAIN_STREAK_SHADER)
+    _rain_mid = _ensure_precipitation_mesh(MID_FIELD_NAME, PrecipitationMesh.Kind.RAIN, PrecipitationMesh.Layer.MID, RAIN_STREAK_SHADER)
     _sync_precipitation_materials()
 
 
-func _ensure_precipitation_field_node(node_name: String, tint: Color) -> MultiMeshInstance3D:
+func _ensure_precipitation_mesh(
+    node_name: String, kind: PrecipitationMesh.Kind, layer: PrecipitationMesh.Layer, shader: Shader
+) -> PrecipitationMesh:
     var existing_node := get_node_or_null(node_name)
-    if existing_node != null and not (existing_node is MultiMeshInstance3D):
+    if existing_node != null and not (existing_node is PrecipitationMesh):
         remove_child(existing_node)
         existing_node.queue_free()
 
-    var precipitation_field := get_node_or_null(node_name) as MultiMeshInstance3D
-    if precipitation_field != null:
-        return precipitation_field
+    var mesh := get_node_or_null(node_name) as PrecipitationMesh
+    if mesh == null:
+        mesh = PrecipitationMesh.new()
+        mesh.name = node_name
+        add_child(mesh)
+    return mesh.setup(kind, layer, shader)
 
-    precipitation_field = MultiMeshInstance3D.new()
-    precipitation_field.name = node_name
-    precipitation_field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-    var multimesh := MultiMesh.new()
-    multimesh.transform_format = MultiMesh.TRANSFORM_3D
-    multimesh.use_custom_data = true
-    multimesh.instance_count = 0
-    multimesh.visible_instance_count = 0
+## Every precipitation layer there is
+func _get_precipitation_meshes() -> Array[PrecipitationMesh]:
+    var meshes: Array[PrecipitationMesh] = []
+    for mesh in [_rain_near, _rain_mid]:
+        if mesh != null:
+            meshes.append(mesh)
+    return meshes
 
-    var quad := QuadMesh.new()
-    quad.size = Vector2(0.01, 3.5)
 
-    var material := ShaderMaterial.new()
-    material.shader = RAIN_STREAK_SHADER
-    material.set_shader_parameter("tint", tint)
-    material.set_shader_parameter("intensity", visual_intensity)
-    material.set_shader_parameter("roughness", rain_roughness)
-    material.set_shader_parameter("specular", rain_specular)
-    material.set_shader_parameter("specular_fade_start", rain_specular_fade_start)
-    material.set_shader_parameter("specular_fade_end", rain_specular_fade_end)
-    quad.material = material
-
-    multimesh.mesh = quad
-    precipitation_field.multimesh = multimesh
-    add_child(precipitation_field)
-    return precipitation_field
+func _clear_precipitation_meshes() -> void:
+    for mesh in _get_precipitation_meshes():
+        mesh.clear()
 
 
 func _sync_precipitation_materials() -> void:
-    _set_precipitation_field_tint(_near_precipitation_field, near_rain_color)
-    _set_precipitation_field_tint(_mid_precipitation_field, mid_rain_color)
+    for mesh in [_rain_near, _rain_mid]:
+        if mesh == null:
+            continue
+        mesh.set_shader_parameter(&"tint", mid_rain_color if mesh.is_mid() else near_rain_color)
+        mesh.set_shader_parameter(&"intensity", visual_intensity)
+        mesh.set_shader_parameter(&"roughness", rain_roughness)
+        mesh.set_shader_parameter(&"specular", rain_specular)
+        mesh.set_shader_parameter(&"specular_fade_start", rain_specular_fade_start)
+        mesh.set_shader_parameter(&"specular_fade_end", rain_specular_fade_end)
 
-    var near_mat := _get_precipitation_field_material(_near_precipitation_field)
-    if near_mat != null:
-        near_mat.set_shader_parameter("intensity", visual_intensity)
-        near_mat.set_shader_parameter("roughness", rain_roughness)
-        near_mat.set_shader_parameter("specular", rain_specular)
-        near_mat.set_shader_parameter("specular_fade_start", rain_specular_fade_start)
-        near_mat.set_shader_parameter("specular_fade_end", rain_specular_fade_end)
-
-    var mid_mat := _get_precipitation_field_material(_mid_precipitation_field)
-    if mid_mat != null:
-        mid_mat.set_shader_parameter("intensity", visual_intensity)
-        mid_mat.set_shader_parameter("roughness", rain_roughness)
-        mid_mat.set_shader_parameter("specular", rain_specular)
-        mid_mat.set_shader_parameter("specular_fade_start", rain_specular_fade_start)
-        mid_mat.set_shader_parameter("specular_fade_end", rain_specular_fade_end)
 
 func set_precipitation_mesh_debug_preview(enabled: bool, near_tint: Color, mid_tint: Color) -> void:
     _ensure_precipitation_field_nodes()
@@ -728,15 +705,11 @@ func set_precipitation_mesh_debug_preview(enabled: bool, near_tint: Color, mid_t
     _precipitation_mesh_debug_mid_tint = mid_tint
     if enabled:
         _ensure_precipitation_debug_materials(near_tint, mid_tint)
-        if _near_precipitation_field != null:
-            _near_precipitation_field.material_override = _near_precipitation_debug_material
-        if _mid_precipitation_field != null:
-            _mid_precipitation_field.material_override = _mid_precipitation_debug_material
-    else:
-        if _near_precipitation_field != null:
-            _near_precipitation_field.material_override = null
-        if _mid_precipitation_field != null:
-            _mid_precipitation_field.material_override = null
+    for mesh in _get_precipitation_meshes():
+        var debug_material: Material = null
+        if enabled:
+            debug_material = _mid_precipitation_debug_material if mesh.is_mid() else _near_precipitation_debug_material
+        mesh.set_debug_override(debug_material)
 
     if Engine.is_editor_hint() and is_inside_tree():
         _refresh_editor_preview()
@@ -786,20 +759,10 @@ func _ensure_precipitation_debug_materials(near_tint: Color, mid_tint: Color) ->
     _mid_precipitation_debug_material.emission = mid_tint
 
 
-func _set_precipitation_field_tint(precipitation_field: MultiMeshInstance3D, tint: Color) -> void:
-    var material := _get_precipitation_field_material(precipitation_field)
-    if material == null:
-        return
-    material.set_shader_parameter("tint", tint)
-
-
-# Cached rain fields are refreshed at most every PRECIPITATION_FIELD_RUNTIME_REFRESH_INTERVAL_MSEC, so fast
+# The fields are refreshed at most every PrecipitationMesh.FIELD_REFRESH_INTERVAL_MSEC, so fast
 # moving shelters (e.g. vehicles) are also culled exactly in the shader every frame.
 func _push_precipitation_exclusion_volumes() -> void:
     var volumes: Array = WeatherServer.get_precipitation_exclusion_volumes(get_world_3d(), MAX_PRECIPITATION_EXCLUSION_VOLUMES)
-    if volumes.is_empty() and _pushed_precipitation_exclusion_count == 0:
-        return
-
     var inverse_transforms: Array[Projection] = []
     var half_sizes := PackedVector3Array()
     for volume in volumes:
@@ -810,28 +773,8 @@ func _push_precipitation_exclusion_volumes() -> void:
         inverse_transforms.append(Projection.IDENTITY)
         half_sizes.append(Vector3.ZERO)
 
-    for material in [_get_precipitation_field_material(_near_precipitation_field), _get_precipitation_field_material(_mid_precipitation_field)]:
-        if material == null:
-            continue
-        material.set_shader_parameter("exclusion_count", volumes.size())
-        material.set_shader_parameter("exclusion_inverse_transforms", inverse_transforms)
-        material.set_shader_parameter("exclusion_half_sizes", half_sizes)
-    _pushed_precipitation_exclusion_count = volumes.size()
-
-
-func _get_precipitation_field_material(precipitation_field: MultiMeshInstance3D) -> ShaderMaterial:
-    if precipitation_field == null or precipitation_field.multimesh == null:
-        return null
-    var quad := precipitation_field.multimesh.mesh as QuadMesh
-    if quad == null:
-        return null
-    return quad.material as ShaderMaterial
-
-
-func _get_precipitation_field_mesh(precipitation_field: MultiMeshInstance3D) -> QuadMesh:
-    if precipitation_field == null or precipitation_field.multimesh == null:
-        return null
-    return precipitation_field.multimesh.mesh as QuadMesh
+    for mesh in _get_precipitation_meshes():
+        mesh.set_exclusions(volumes.size(), inverse_transforms, half_sizes)
 
 
 func _update_follow_position() -> void:
@@ -843,259 +786,83 @@ func _update_follow_position() -> void:
 
 
 func _update_precipitation_rendering() -> void:
-    var follow_target := _get_follow_target()
     var global_intensity := _current_global_precipitation
     var local_intensity := _current_local_precipitation
     var render_intensity := maxf(global_intensity, local_intensity)
     _emit_precipitation_strength_changed(global_intensity)
     _emit_local_precipitation_strength_changed(local_intensity)
 
-    if follow_target == null or render_intensity <= 0.0:
-        _clear_precipitation_field_layer(_near_precipitation_field)
-        _clear_precipitation_field_layer(_mid_precipitation_field)
-        return
-
-    var fall_direction := _get_rain_direction(_get_wind_speed(), render_intensity)
-    var near_layer_intensity: float = _get_layer_intensity(render_intensity, false)
-    var mid_layer_intensity: float = _get_layer_intensity(render_intensity, true)
-    var sample_y: float = follow_target.global_position.y + 1.0
-
-    var camera := follow_target as Camera3D
-    if camera == null:
-        _clear_precipitation_field_layer(_near_precipitation_field)
-        _clear_precipitation_field_layer(_mid_precipitation_field)
+    var camera := _get_follow_target() as Camera3D
+    if camera == null or render_intensity <= 0.0:
+        _clear_precipitation_meshes()
         return
 
     _push_precipitation_exclusion_volumes()
-    var view_transform := camera.global_transform
-    var rain_basis: Basis = _get_precipitation_field_basis(fall_direction, view_transform.basis)
-    var near_card_height: float = _get_precipitation_field_card_height(near_emission_extents, near_layer_intensity, false)
-    var near_travel_distance: float = _get_precipitation_field_travel_distance(near_card_height, render_intensity)
-    var near_spacing: float = _get_precipitation_field_spacing(near_field_spacing, camera)
-    var near_state: Dictionary = _get_precipitation_render_field_state_cached(
-        &"near",
-        camera,
-        view_transform,
-        follow_target.global_position,
-        sample_y,
-        _get_precipitation_field_center_y(follow_target.global_position.y, near_card_height),
-        global_intensity,
-        near_emission_extents,
-        near_spacing,
-        near_field_jitter,
-        fall_direction,
-        _get_precipitation_field_motion_half_span(near_card_height, near_travel_distance)
-    )
-    _update_precipitation_field_layer(
-        _near_precipitation_field,
-        near_state,
-        render_intensity,
-        near_layer_intensity,
-        false,
-        rain_basis,
-        near_layer_speed_multiplier,
-        near_emission_extents,
-        near_spacing
-    )
+    _update_rain_layers(camera, render_intensity, global_intensity)
 
+
+func _update_rain_layers(camera: Camera3D, render_intensity: float, global_intensity: float) -> void:
+    var fall_direction := _get_rain_direction(_get_wind_speed(), render_intensity)
+    var card_basis: Basis = _get_precipitation_field_basis(fall_direction, camera.global_transform.basis)
+    _update_rain_layer(
+        _rain_near, camera, render_intensity, global_intensity, fall_direction, card_basis,
+        near_emission_extents, near_field_spacing, near_field_jitter, near_layer_speed_multiplier
+    )
     if not mid_layer_enabled:
-        _clear_precipitation_field_layer(_mid_precipitation_field)
+        if _rain_mid != null:
+            _rain_mid.clear()
         return
-
-    var mid_card_height: float = _get_precipitation_field_card_height(mid_emission_extents, mid_layer_intensity, true)
-    var mid_travel_distance: float = _get_precipitation_field_travel_distance(mid_card_height, render_intensity)
-    var mid_spacing: float = _get_precipitation_field_spacing(mid_field_spacing, camera)
-    var mid_state: Dictionary = _get_precipitation_render_field_state_cached(
-        &"mid",
-        camera,
-        view_transform,
-        follow_target.global_position,
-        sample_y,
-        _get_precipitation_field_center_y(follow_target.global_position.y, mid_card_height),
-        global_intensity,
-        mid_emission_extents,
-        mid_spacing,
-        mid_field_jitter,
-        fall_direction,
-        _get_precipitation_field_motion_half_span(mid_card_height, mid_travel_distance)
-    )
-    _update_precipitation_field_layer(
-        _mid_precipitation_field,
-        mid_state,
-        render_intensity,
-        mid_layer_intensity,
-        true,
-        rain_basis,
-        mid_layer_speed_multiplier,
-        mid_emission_extents,
-        mid_spacing
+    _update_rain_layer(
+        _rain_mid, camera, render_intensity, global_intensity, fall_direction, card_basis,
+        mid_emission_extents, mid_field_spacing, mid_field_jitter, mid_layer_speed_multiplier
     )
 
 
-func _update_precipitation_field_layer(
-    precipitation_field: MultiMeshInstance3D,
-    field_state: Dictionary,
+func _update_rain_layer(
+    mesh: PrecipitationMesh,
+    camera: Camera3D,
     rain_intensity: float,
-    layer_intensity: float,
-    is_mid_layer: bool,
-    rain_basis: Basis,
-    speed_multiplier: float,
+    base_strength: float,
+    fall_direction: Vector3,
+    card_basis: Basis,
     extents: Vector3,
-    field_spacing: float
+    base_spacing: float,
+    jitter: float,
+    speed_multiplier: float
 ) -> void:
-    if precipitation_field == null or precipitation_field.multimesh == null:
+    if mesh == null:
         return
-
-    var multimesh := precipitation_field.multimesh
-    var positions: PackedVector3Array = field_state.get("positions", PackedVector3Array())
-    var custom_data: PackedColorArray = field_state.get("custom_data", PackedColorArray())
-    var visible_count: int = int(field_state.get("count", 0))
-
-    if rain_intensity <= 0.0 or visible_count <= 0:
-        multimesh.visible_instance_count = 0
+    var is_mid := mesh.is_mid()
+    var layer_intensity: float = _get_layer_intensity(rain_intensity, is_mid)
+    var card_height: float = _get_precipitation_field_card_height(extents, layer_intensity, is_mid)
+    var travel_distance: float = _get_precipitation_field_travel_distance(card_height, rain_intensity)
+    var spacing: float = _get_precipitation_field_spacing(base_spacing, camera)
+    var view_origin := camera.global_position
+    var field_state: Dictionary = mesh.get_field_state(
+        get_world_3d(),
+        get_instance_id(),
+        camera,
+        camera.global_transform,
+        view_origin,
+        view_origin.y + 1.0,
+        _get_precipitation_field_center_y(view_origin.y, card_height),
+        base_strength,
+        extents,
+        spacing,
+        jitter,
+        fall_direction,
+        _get_precipitation_field_motion_half_span(card_height, travel_distance)
+    )
+    if int(field_state.get("count", 0)) <= 0:
+        mesh.clear()
         return
-
-    if multimesh.instance_count != positions.size():
-        multimesh.instance_count = positions.size()
-
-    var card_height: float = _get_precipitation_field_card_height(extents, layer_intensity, is_mid_layer)
-    _update_precipitation_field_visuals(precipitation_field, rain_intensity, layer_intensity, is_mid_layer, speed_multiplier, card_height, extents, field_spacing)
-
-    var coverage: float = _get_precipitation_field_density_coverage(layer_intensity, is_mid_layer)
-    var write_index: int = 0
-    for index in range(visible_count):
-        var instance_position: Vector3 = positions[index] - global_position
-        var instance_custom: Color = custom_data[index]
-        if instance_custom.a > coverage:
-            continue
-        var variation_scale: float = lerpf(0.85, 1.15, instance_custom.b)
-        var instance_basis: Basis = rain_basis.scaled(Vector3.ONE * variation_scale)
-        multimesh.set_instance_transform(write_index, Transform3D(instance_basis, instance_position))
-        multimesh.set_instance_custom_data(write_index, instance_custom)
-        write_index += 1
-
-    multimesh.visible_instance_count = write_index
-
-
-func _clear_precipitation_field_layer(precipitation_field: MultiMeshInstance3D) -> void:
-    if precipitation_field == null or precipitation_field.multimesh == null:
-        return
-    precipitation_field.multimesh.visible_instance_count = 0
+    _update_rain_layer_visuals(mesh, rain_intensity, layer_intensity, speed_multiplier, card_height, extents, spacing)
+    mesh.fill(field_state, global_position, card_basis)
 
 
 func _invalidate_precipitation_field_state_cache() -> void:
-    _near_precipitation_field_state_cache = {}
-    _mid_precipitation_field_state_cache = {}
-
-
-func _get_precipitation_render_field_state_cached(
-    layer_key: StringName,
-    camera: Camera3D,
-    view_transform: Transform3D,
-    view_origin: Vector3,
-    sample_y: float,
-    layer_center_y: float,
-    base_strength: float,
-    half_extents: Vector3,
-    cell_spacing: float,
-    jitter_ratio: float,
-    fall_direction: Vector3,
-    fall_motion_half_span: float
-) -> Dictionary:
-    if Engine.is_editor_hint():
-        return WeatherServer.get_precipitation_render_field_state(
-            get_world_3d(),
-            get_instance_id(),
-            layer_key,
-            view_transform,
-            camera,
-            view_origin,
-            sample_y,
-            layer_center_y,
-            base_strength,
-            half_extents,
-            cell_spacing,
-            jitter_ratio,
-            fall_direction,
-            fall_motion_half_span
-        )
-
-    var cache := _get_precipitation_render_field_state_cache(layer_key)
-    var volume_revision: int = WeatherServer.get_precipitation_volume_revision(get_world_3d())
-    var needs_refresh := not bool(cache.get("ready", false))
-
-    if not needs_refresh:
-        var last_view_transform: Transform3D = cache.get("view_transform", Transform3D.IDENTITY)
-        var last_volume_revision: int = int(cache.get("volume_revision", -1))
-        var last_base_strength: float = float(cache.get("base_strength", -1.0))
-        var last_sample_y: float = float(cache.get("sample_y", INF))
-        var last_layer_center_y: float = float(cache.get("layer_center_y", INF))
-        var last_cell_spacing: float = float(cache.get("cell_spacing", -1.0))
-        var last_fall_direction: Vector3 = cache.get("fall_direction", Vector3.ZERO)
-        var last_fall_motion_half_span: float = float(cache.get("fall_motion_half_span", -1.0))
-        var last_half_extents: Vector3 = cache.get("half_extents", Vector3.ZERO)
-
-        needs_refresh = (
-            last_volume_revision != volume_revision
-            or not last_view_transform.is_equal_approx(view_transform)
-            or absf(last_base_strength - base_strength) > 0.0001
-            or absf(last_sample_y - sample_y) > 0.0001
-            or absf(last_layer_center_y - layer_center_y) > 0.0001
-            or absf(last_cell_spacing - cell_spacing) > 0.0001
-            or not last_fall_direction.is_equal_approx(fall_direction)
-            or absf(last_fall_motion_half_span - fall_motion_half_span) > 0.0001
-            or not last_half_extents.is_equal_approx(half_extents)
-        )
-    if not needs_refresh:
-        return cache.get("state", {})
-
-    var current_time_msec: int = Time.get_ticks_msec()
-    var last_refresh_time_msec: int = int(cache.get("last_refresh_time_msec", 0))
-    if last_refresh_time_msec > 0 and current_time_msec - last_refresh_time_msec < PRECIPITATION_FIELD_RUNTIME_REFRESH_INTERVAL_MSEC:
-        return cache.get("state", {})
-
-    var field_state: Dictionary = WeatherServer.get_precipitation_render_field_state(
-        get_world_3d(),
-        get_instance_id(),
-        layer_key,
-        view_transform,
-        camera,
-        view_origin,
-        sample_y,
-        layer_center_y,
-        base_strength,
-        half_extents,
-        cell_spacing,
-        jitter_ratio,
-        fall_direction,
-        fall_motion_half_span
-    )
-    _store_precipitation_render_field_state_cache(layer_key, {
-        "ready": true,
-        "state": field_state,
-        "last_refresh_time_msec": current_time_msec,
-        "view_transform": view_transform,
-        "volume_revision": volume_revision,
-        "base_strength": base_strength,
-        "sample_y": sample_y,
-        "layer_center_y": layer_center_y,
-        "cell_spacing": cell_spacing,
-        "fall_direction": fall_direction,
-        "fall_motion_half_span": fall_motion_half_span,
-        "half_extents": half_extents,
-    })
-    return field_state
-
-
-func _get_precipitation_render_field_state_cache(layer_key: StringName) -> Dictionary:
-    return _near_precipitation_field_state_cache if layer_key == &"near" else _mid_precipitation_field_state_cache
-
-
-func _store_precipitation_render_field_state_cache(layer_key: StringName, cache: Dictionary) -> void:
-    if layer_key == &"near":
-        _near_precipitation_field_state_cache = cache
-        return
-    _mid_precipitation_field_state_cache = cache
+    for mesh in _get_precipitation_meshes():
+        mesh.invalidate_field_cache()
 
 
 func _emit_precipitation_strength_changed(strength: float) -> void:
@@ -1177,80 +944,35 @@ func _get_precipitation_field_basis(fall_direction: Vector3, camera_basis: Basis
     return Basis(right_axis, down_axis, normal_axis).orthonormalized()
 
 
-func _get_precipitation_field_density_coverage(layer_intensity: float, is_mid_layer: bool) -> float:
-    return 1.0
-
-
-func _update_precipitation_field_visuals(
-    precipitation_field: MultiMeshInstance3D,
+func _update_rain_layer_visuals(
+    mesh: PrecipitationMesh,
     rain_intensity: float,
     layer_intensity: float,
-    is_mid_layer: bool,
     speed_multiplier: float,
     card_height: float,
     extents: Vector3,
     field_spacing: float
 ) -> void:
-    var mesh := _get_precipitation_field_mesh(precipitation_field)
-    var material := _get_precipitation_field_material(precipitation_field)
-    if mesh == null or material == null:
-        return
-
-    var base_color := mid_rain_color if is_mid_layer else near_rain_color
-    var target_width := _get_precipitation_field_visual_width(layer_intensity, is_mid_layer, field_spacing)
-    mesh.size = Vector2(target_width, card_height)
-
-    var effective_color := Color(
-        base_color.r,
-        base_color.g,
-        base_color.b,
-        base_color.a
-    )
-    material.set_shader_parameter("intensity", visual_intensity)
-    material.set_shader_parameter("roughness", rain_roughness)
-    material.set_shader_parameter("specular", rain_specular)
-    material.set_shader_parameter("specular_fade_start", rain_specular_fade_start)
-    material.set_shader_parameter("specular_fade_end", rain_specular_fade_end)
-    material.set_shader_parameter("tint", effective_color)
-    material.set_shader_parameter("intensity_alpha", clampf(rain_intensity, 0.0, 1.0))
-    material.set_shader_parameter("blur_amount", mid_rain_blur if is_mid_layer else near_rain_blur)
-    material.set_shader_parameter("glow_amount", mid_rain_glow if is_mid_layer else near_rain_glow)
-    material.set_shader_parameter("width_softness", lerpf(0.14, 0.24, layer_intensity))
-    material.set_shader_parameter("tail_softness", lerpf(0.24, 0.62, layer_intensity))
-    material.set_shader_parameter("center_bias", lerpf(0.34, 0.68, layer_intensity))
+    var is_mid := mesh.is_mid()
+    mesh.set_card(_get_precipitation_field_visual_width(layer_intensity, is_mid, field_spacing), card_height, extents)
+    mesh.set_shader_parameter(&"intensity", visual_intensity)
+    mesh.set_shader_parameter(&"roughness", rain_roughness)
+    mesh.set_shader_parameter(&"specular", rain_specular)
+    mesh.set_shader_parameter(&"specular_fade_start", rain_specular_fade_start)
+    mesh.set_shader_parameter(&"specular_fade_end", rain_specular_fade_end)
+    mesh.set_shader_parameter(&"tint", mid_rain_color if is_mid else near_rain_color)
+    mesh.set_shader_parameter(&"blur_amount", mid_rain_blur if is_mid else near_rain_blur)
+    mesh.set_shader_parameter(&"glow_amount", mid_rain_glow if is_mid else near_rain_glow)
+    mesh.set_shader_parameter(&"width_softness", lerpf(0.14, 0.24, layer_intensity))
     var timing_intensity := clampf(rain_intensity, 0.0, 1.0)
     var flow_intensity := pow(timing_intensity, 0.7)
-    material.set_shader_parameter(
-        "flow_speed",
+    mesh.set_shader_parameter(
+        &"flow_speed",
         (base_fall_speed / 26.0) * lerpf(18.0, 7.5, flow_intensity) * maxf(speed_multiplier, 0.1)
     )
-    material.set_shader_parameter(
-        "spawn_rate",
-        lerpf(0.08, 2.6, pow(timing_intensity, 1.4))
-    )
-    material.set_shader_parameter(
-        "spawn_duration",
-        _get_precipitation_field_spawn_duration(timing_intensity, is_mid_layer)
-    )
-    material.set_shader_parameter(
-        "travel_distance",
-        _get_precipitation_field_travel_distance(card_height, timing_intensity)
-    )
-    material.set_shader_parameter("respawn_spread", _get_precipitation_field_respawn_spread(field_spacing))
-    material.set_shader_parameter(
-        "streak_length_scale",
-        lerpf(0.001, 1.0, pow(timing_intensity, 2.1))
-    )
-    material.set_shader_parameter(
-        "spawn_probability",
-        _get_precipitation_field_spawn_probability(timing_intensity, is_mid_layer)
-    )
-
-    var local_height: float = maxf(card_height + 6.0, 8.0)
-    precipitation_field.custom_aabb = AABB(
-        Vector3(-extents.x - 4.0, -local_height * 0.5, -extents.z - 4.0),
-        Vector3((extents.x + 4.0) * 2.0, local_height, (extents.z + 4.0) * 2.0)
-    )
+    mesh.set_shader_parameter(&"travel_distance", _get_precipitation_field_travel_distance(card_height, timing_intensity))
+    mesh.set_shader_parameter(&"respawn_spread", _get_precipitation_field_respawn_spread(field_spacing))
+    mesh.set_shader_parameter(&"streak_length_scale", lerpf(0.001, 1.0, pow(timing_intensity, 2.1)))
 
 
 func _get_precipitation_field_visual_width(layer_intensity: float, is_mid_layer: bool, field_spacing: float) -> float:
@@ -1270,20 +992,6 @@ func _get_precipitation_field_respawn_spread(field_spacing: float) -> float:
     if _precipitation_mesh_debug_preview_enabled:
         return 0.0
     return minf(field_spacing * 0.14, 0.08)
-
-
-func _get_precipitation_field_spawn_probability(layer_intensity: float, is_mid_layer: bool) -> float:
-    var intensity := clampf(layer_intensity, 0.0, 1.0)
-    if is_mid_layer:
-        return pow(intensity, 5.0)
-    return pow(intensity, 4.0)
-
-
-func _get_precipitation_field_spawn_duration(layer_intensity: float, is_mid_layer: bool) -> float:
-    var intensity := clampf(layer_intensity, 0.0, 1.0)
-    if is_mid_layer:
-        return lerpf(0.08, 0.42, pow(intensity, 1.2))
-    return lerpf(0.06, 0.36, pow(intensity, 1.05))
 
 
 func _get_precipitation_field_travel_distance(card_height: float, rain_intensity: float) -> float:
