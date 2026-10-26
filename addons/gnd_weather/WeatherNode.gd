@@ -308,7 +308,7 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
 @export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
 ## How much a falling snow fogs the view (the Skydome's fog, or the Environment's without one): 0
 ## not at all, 1 a heavy snowfall all but hides the world
-@export_range(0.0, 1.0, 0.01) var snow_fog_affect: float = 1.0
+@export_range(0.0, 1.0, 0.01) var snow_fog_affect: float = 0.5
 ## Seconds the haze of a snowfall takes to gather most of the way, or to lift
 @export_range(0.0, 300.0, 0.1, "suffix:s") var snow_haze_seconds: float = 30.0
 ## The far snow, a box of 60 m about the camera, which makes a heavy snow thicken into the distance
