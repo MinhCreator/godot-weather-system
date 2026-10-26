@@ -1,24 +1,29 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cygtkwbmhfr0k"]
 
-[ext_resource type="Shader" path="res://weather_lit.gdshader" id="1_ritsl"]
-[ext_resource type="Script" path="res://addons/gnd_weather/PrecipitationVolume.gd" id="2_mujsb"]
-[ext_resource type="Script" path="res://addons/gnd_weather/PuddleSurface3D.gd" id="3_f4uwn"]
-[ext_resource type="Script" path="res://addons/free_look_camera/free_look_camera.gd" id="4_078il"]
-[ext_resource type="Script" path="res://addons/gnd_weather/WeatherNode.gd" id="5_utuyt"]
-[ext_resource type="Script" path="res://demo_ui.gd" id="6_k71oh"]
+[ext_resource type="Material" path="res://materials/ground.tres" id="1_mcdut"]
+[ext_resource type="Material" path="res://materials/ballast.tres" id="2_2jwgm"]
+[ext_resource type="Material" path="res://materials/sleeper.tres" id="3_pxwbs"]
+[ext_resource type="Material" path="res://materials/rail.tres" id="4_krmnu"]
+[ext_resource type="PackedScene" path="res://props/platform.tscn" id="5_g6u38"]
+[ext_resource type="PackedScene" path="res://props/house.tscn" id="6_t62nm"]
+[ext_resource type="PackedScene" path="res://props/tree.tscn" id="7_aqh7y"]
+[ext_resource type="PackedScene" path="res://props/puddle.tscn" id="8_8nmif"]
+[ext_resource type="Script" uid="uid://bithv0fi1j6on" path="res://addons/free_look_camera/free_look_camera.gd" id="10_o0f5x"]
+[ext_resource type="Script" uid="uid://lgnwh1qwjbmt" path="res://addons/gnd_weather/WeatherNode.gd" id="11_jvwcr"]
+[ext_resource type="Script" uid="uid://bhnxfiox187qd" path="res://demo_ui.gd" id="12_afebi"]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_mcdut"]
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_d7u64"]
 sky_top_color = Color(0.32, 0.42, 0.56, 1)
 sky_horizon_color = Color(0.66, 0.69, 0.72, 1)
 ground_bottom_color = Color(0.2, 0.2, 0.2, 1)
 ground_horizon_color = Color(0.66, 0.69, 0.72, 1)
 
-[sub_resource type="Sky" id="Sky_2jwgm"]
-sky_material = SubResource("ProceduralSkyMaterial_mcdut")
+[sub_resource type="Sky" id="Sky_xl7dv"]
+sky_material = SubResource("ProceduralSkyMaterial_d7u64")
 
-[sub_resource type="Environment" id="Environment_pxwbs"]
+[sub_resource type="Environment" id="Environment_fyea7"]
 background_mode = 2
-sky = SubResource("Sky_2jwgm")
+sky = SubResource("Sky_xl7dv")
 ambient_light_source = 3
 tonemap_mode = 4
 ssao_enabled = true
@@ -29,1234 +34,150 @@ fog_light_color = Color(0.62, 0.66, 0.7, 1)
 fog_density = 0.006
 fog_sky_affect = 0.3
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_krmnu"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.27, 0.32, 0.2, 1)
-shader_parameter/variation = 0.35
-shader_parameter/roughness_value = 0.95
+[sub_resource type="BoxMesh" id="BoxMesh_1wu71"]
+material = ExtResource("3_pxwbs")
+size = Vector3(2.6, 0.14, 0.24)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_g6u38"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.36, 0.34, 0.31, 1)
-shader_parameter/variation = 0.5
-shader_parameter/roughness_value = 0.85
+[sub_resource type="MultiMesh" id="MultiMesh_7ieyq"]
+transform_format = 1
+instance_count = 80
+mesh = SubResource("BoxMesh_1wu71")
+buffer = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_t62nm"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.25, 0.18, 0.12, 1)
-shader_parameter/variation = 0.3
-shader_parameter/roughness_value = 0.85
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_aqh7y"]
-albedo_color = Color(0.45, 0.43, 0.4, 1)
-metallic = 0.8
-roughness = 0.4
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_8nmif"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.55, 0.54, 0.52, 1)
-shader_parameter/variation = 0.15
-shader_parameter/roughness_value = 0.8
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_6wvyb"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.22, 0.28, 0.3, 1)
-shader_parameter/variation = 0.05
-shader_parameter/roughness_value = 0.5
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_o0f5x"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.42, 0.18, 0.14, 1)
-shader_parameter/variation = 0.1
-shader_parameter/roughness_value = 0.6
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_jvwcr"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.78, 0.72, 0.62, 1)
-shader_parameter/variation = 0.12
-shader_parameter/roughness_value = 0.9
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_afebi"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.38, 0.16, 0.12, 1)
-shader_parameter/variation = 0.18
-shader_parameter/roughness_value = 0.7
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_d7u64"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.12, 0.15, 0.18, 1)
-shader_parameter/variation = 0.0
-shader_parameter/roughness_value = 0.15
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_xl7dv"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.3, 0.2, 0.12, 1)
-shader_parameter/variation = 0.1
-shader_parameter/roughness_value = 0.7
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_fyea7"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.78, 0.72, 0.62, 1)
-shader_parameter/variation = 0.12
-shader_parameter/roughness_value = 0.9
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_1wu71"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.38, 0.16, 0.12, 1)
-shader_parameter/variation = 0.18
-shader_parameter/roughness_value = 0.7
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_7ieyq"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.12, 0.15, 0.18, 1)
-shader_parameter/variation = 0.0
-shader_parameter/roughness_value = 0.15
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_uwcpf"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.3, 0.2, 0.12, 1)
-shader_parameter/variation = 0.1
-shader_parameter/roughness_value = 0.7
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_ai7sl"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.28, 0.2, 0.14, 1)
-shader_parameter/variation = 0.3
-shader_parameter/roughness_value = 0.95
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_501sk"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.12, 0.24, 0.12, 1)
-shader_parameter/variation = 0.4
-shader_parameter/roughness_value = 0.9
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_jhedj"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.28, 0.2, 0.14, 1)
-shader_parameter/variation = 0.3
-shader_parameter/roughness_value = 0.95
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_74u1s"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.15, 0.26, 0.11, 1)
-shader_parameter/variation = 0.4
-shader_parameter/roughness_value = 0.9
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_i4hiu"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.28, 0.2, 0.14, 1)
-shader_parameter/variation = 0.3
-shader_parameter/roughness_value = 0.95
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_so0v0"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.18, 0.28, 0.1, 1)
-shader_parameter/variation = 0.4
-shader_parameter/roughness_value = 0.9
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_4hajp"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.28, 0.2, 0.14, 1)
-shader_parameter/variation = 0.3
-shader_parameter/roughness_value = 0.95
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_6pff1"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.12, 0.24, 0.12, 1)
-shader_parameter/variation = 0.4
-shader_parameter/roughness_value = 0.9
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_by76o"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.28, 0.2, 0.14, 1)
-shader_parameter/variation = 0.3
-shader_parameter/roughness_value = 0.95
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_gmln5"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.15, 0.26, 0.11, 1)
-shader_parameter/variation = 0.4
-shader_parameter/roughness_value = 0.9
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_sybos"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.28, 0.2, 0.14, 1)
-shader_parameter/variation = 0.3
-shader_parameter/roughness_value = 0.95
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_ljheq"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.18, 0.28, 0.1, 1)
-shader_parameter/variation = 0.4
-shader_parameter/roughness_value = 0.9
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_tdih5"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.28, 0.2, 0.14, 1)
-shader_parameter/variation = 0.3
-shader_parameter/roughness_value = 0.95
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_jsfvh"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.12, 0.24, 0.12, 1)
-shader_parameter/variation = 0.4
-shader_parameter/roughness_value = 0.9
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_ievu6"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.28, 0.2, 0.14, 1)
-shader_parameter/variation = 0.3
-shader_parameter/roughness_value = 0.95
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_86dq0"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.15, 0.26, 0.11, 1)
-shader_parameter/variation = 0.4
-shader_parameter/roughness_value = 0.9
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_bbi5j"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.28, 0.2, 0.14, 1)
-shader_parameter/variation = 0.3
-shader_parameter/roughness_value = 0.95
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_v5ydg"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.18, 0.28, 0.1, 1)
-shader_parameter/variation = 0.4
-shader_parameter/roughness_value = 0.9
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_5c32y"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.28, 0.2, 0.14, 1)
-shader_parameter/variation = 0.3
-shader_parameter/roughness_value = 0.95
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_013bi"]
-render_priority = 0
-shader = ExtResource("1_ritsl")
-shader_parameter/base_color = Color(0.12, 0.24, 0.12, 1)
-shader_parameter/variation = 0.4
-shader_parameter/roughness_value = 0.9
-
-[sub_resource type="Gradient" id="Gradient_as0x5"]
+[sub_resource type="Gradient" id="Gradient_wfnq3"]
 colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
 
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_ae4j4"]
-gradient = SubResource("Gradient_as0x5")
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_s54oc"]
+gradient = SubResource("Gradient_wfnq3")
 fill = 1
 fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(1, 0.5)
 
-[sub_resource type="PlaneMesh" id="PlaneMesh_o5oa8"]
+[sub_resource type="PlaneMesh" id="PlaneMesh_xur33"]
 size = Vector2(3, 2)
 
-[sub_resource type="Gradient" id="Gradient_ooiqv"]
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+[node name="WeatherDemo" type="Node3D" unique_id=1762006313]
 
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_1pr8q"]
-gradient = SubResource("Gradient_ooiqv")
-fill = 1
-fill_from = Vector2(0.5, 0.5)
-fill_to = Vector2(1, 0.5)
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=392367726]
+environment = SubResource("Environment_fyea7")
 
-[sub_resource type="PlaneMesh" id="PlaneMesh_dlgmo"]
-size = Vector2(2, 1.4)
-
-[sub_resource type="Gradient" id="Gradient_ghfti"]
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_coeav"]
-gradient = SubResource("Gradient_ghfti")
-fill = 1
-fill_from = Vector2(0.5, 0.5)
-fill_to = Vector2(1, 0.5)
-
-[sub_resource type="PlaneMesh" id="PlaneMesh_07e4y"]
-size = Vector2(4, 2.5)
-
-[node name="WeatherDemo" type="Node3D" unique_id=694450040]
-
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1430315189]
-environment = SubResource("Environment_pxwbs")
-
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=657199359]
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1408028071]
 transform = Transform3D(0.8480481, 0.32625088, -0.4175821, 0, 0.7880108, 0.6156615, 0.52991927, -0.5221106, 0.668271, 0, 0, 0)
 light_color = Color(1, 0.96, 0.9, 1)
 light_energy = 1.1
 shadow_enabled = true
 directional_shadow_max_distance = 80.0
 
-[node name="Ground" type="CSGBox3D" parent="." unique_id=2071947589]
+[node name="Ground" type="CSGBox3D" parent="." unique_id=1674971224]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
-use_collision = true
 size = Vector3(120, 1, 120)
-material = SubResource("ShaderMaterial_krmnu")
-
-[node name="Track" type="Node3D" parent="." unique_id=464972223]
-
-[node name="Ballast" type="CSGBox3D" parent="Track" unique_id=1117702946]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.15, 0)
-size = Vector3(4, 0.3, 120)
-material = SubResource("ShaderMaterial_g6u38")
-
-[node name="Sleeper0" type="CSGBox3D" parent="Track" unique_id=1902559828]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -59.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper1" type="CSGBox3D" parent="Track" unique_id=853091185]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -58)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper2" type="CSGBox3D" parent="Track" unique_id=1966186859]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -56.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper3" type="CSGBox3D" parent="Track" unique_id=1667684546]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -55)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper4" type="CSGBox3D" parent="Track" unique_id=81967940]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -53.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper5" type="CSGBox3D" parent="Track" unique_id=1145604782]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -52)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper6" type="CSGBox3D" parent="Track" unique_id=1852725391]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -50.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper7" type="CSGBox3D" parent="Track" unique_id=1035805628]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -49)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper8" type="CSGBox3D" parent="Track" unique_id=1248777491]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -47.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper9" type="CSGBox3D" parent="Track" unique_id=1501163552]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -46)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper10" type="CSGBox3D" parent="Track" unique_id=1075395533]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -44.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper11" type="CSGBox3D" parent="Track" unique_id=1155986436]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -43)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper12" type="CSGBox3D" parent="Track" unique_id=756026347]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -41.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper13" type="CSGBox3D" parent="Track" unique_id=1905466338]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -40)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper14" type="CSGBox3D" parent="Track" unique_id=1250040346]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -38.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper15" type="CSGBox3D" parent="Track" unique_id=1960816750]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -37)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper16" type="CSGBox3D" parent="Track" unique_id=1613300066]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -35.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper17" type="CSGBox3D" parent="Track" unique_id=784236902]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -34)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper18" type="CSGBox3D" parent="Track" unique_id=1182692068]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -32.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper19" type="CSGBox3D" parent="Track" unique_id=269317122]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -31)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper20" type="CSGBox3D" parent="Track" unique_id=1942907123]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -29.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper21" type="CSGBox3D" parent="Track" unique_id=1703741807]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -28)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper22" type="CSGBox3D" parent="Track" unique_id=180008598]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -26.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper23" type="CSGBox3D" parent="Track" unique_id=1470751979]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -25)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper24" type="CSGBox3D" parent="Track" unique_id=2086426604]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -23.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper25" type="CSGBox3D" parent="Track" unique_id=1093151573]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -22)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper26" type="CSGBox3D" parent="Track" unique_id=1015059622]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -20.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper27" type="CSGBox3D" parent="Track" unique_id=2023704461]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -19)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper28" type="CSGBox3D" parent="Track" unique_id=452846662]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -17.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper29" type="CSGBox3D" parent="Track" unique_id=1593105869]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -16)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper30" type="CSGBox3D" parent="Track" unique_id=213399714]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -14.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper31" type="CSGBox3D" parent="Track" unique_id=918654264]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -13)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper32" type="CSGBox3D" parent="Track" unique_id=957212401]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -11.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper33" type="CSGBox3D" parent="Track" unique_id=1622222689]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -10)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper34" type="CSGBox3D" parent="Track" unique_id=1385976916]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -8.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper35" type="CSGBox3D" parent="Track" unique_id=406494811]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -7)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper36" type="CSGBox3D" parent="Track" unique_id=1243639626]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -5.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper37" type="CSGBox3D" parent="Track" unique_id=210832176]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -4)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper38" type="CSGBox3D" parent="Track" unique_id=1348078567]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -2.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper39" type="CSGBox3D" parent="Track" unique_id=697823423]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, -1)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper40" type="CSGBox3D" parent="Track" unique_id=1828586718]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 0.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper41" type="CSGBox3D" parent="Track" unique_id=1761042514]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 2)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper42" type="CSGBox3D" parent="Track" unique_id=1988544712]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 3.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper43" type="CSGBox3D" parent="Track" unique_id=925648313]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper44" type="CSGBox3D" parent="Track" unique_id=1778129284]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 6.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper45" type="CSGBox3D" parent="Track" unique_id=1413241001]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 8)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper46" type="CSGBox3D" parent="Track" unique_id=518561689]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 9.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper47" type="CSGBox3D" parent="Track" unique_id=1448582307]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 11)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper48" type="CSGBox3D" parent="Track" unique_id=1115547266]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 12.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper49" type="CSGBox3D" parent="Track" unique_id=152731901]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 14)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper50" type="CSGBox3D" parent="Track" unique_id=1193757482]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 15.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper51" type="CSGBox3D" parent="Track" unique_id=1300035013]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 17)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper52" type="CSGBox3D" parent="Track" unique_id=154576563]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 18.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper53" type="CSGBox3D" parent="Track" unique_id=712035785]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 20)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper54" type="CSGBox3D" parent="Track" unique_id=897019856]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 21.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper55" type="CSGBox3D" parent="Track" unique_id=198425338]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 23)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper56" type="CSGBox3D" parent="Track" unique_id=570838842]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 24.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper57" type="CSGBox3D" parent="Track" unique_id=277424275]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 26)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper58" type="CSGBox3D" parent="Track" unique_id=1027988477]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 27.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper59" type="CSGBox3D" parent="Track" unique_id=1673191881]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 29)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper60" type="CSGBox3D" parent="Track" unique_id=1163493295]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 30.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper61" type="CSGBox3D" parent="Track" unique_id=1222592174]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 32)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper62" type="CSGBox3D" parent="Track" unique_id=1868118602]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 33.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper63" type="CSGBox3D" parent="Track" unique_id=1529256379]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 35)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper64" type="CSGBox3D" parent="Track" unique_id=1443251619]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 36.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper65" type="CSGBox3D" parent="Track" unique_id=926057680]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 38)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper66" type="CSGBox3D" parent="Track" unique_id=338587923]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 39.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper67" type="CSGBox3D" parent="Track" unique_id=1279119500]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 41)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper68" type="CSGBox3D" parent="Track" unique_id=678942050]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 42.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper69" type="CSGBox3D" parent="Track" unique_id=2062964455]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 44)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper70" type="CSGBox3D" parent="Track" unique_id=1020872764]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 45.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper71" type="CSGBox3D" parent="Track" unique_id=1447204394]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 47)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper72" type="CSGBox3D" parent="Track" unique_id=1899537083]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 48.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper73" type="CSGBox3D" parent="Track" unique_id=1654710766]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 50)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper74" type="CSGBox3D" parent="Track" unique_id=1304597615]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 51.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper75" type="CSGBox3D" parent="Track" unique_id=1472118746]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 53)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper76" type="CSGBox3D" parent="Track" unique_id=1334155493]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 54.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper77" type="CSGBox3D" parent="Track" unique_id=508841804]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 56)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper78" type="CSGBox3D" parent="Track" unique_id=1566292516]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 57.5)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Sleeper79" type="CSGBox3D" parent="Track" unique_id=1163851976]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.37, 59)
-size = Vector3(2.6, 0.14, 0.24)
-material = SubResource("ShaderMaterial_t62nm")
-
-[node name="Rail" type="CSGBox3D" parent="Track" unique_id=2090188209]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.78, 0.51, 0)
-size = Vector3(0.07, 0.15, 120)
-material = SubResource("StandardMaterial3D_aqh7y")
-
-[node name="@CSGBox3D@2" type="CSGBox3D" parent="Track" unique_id=1025661979]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.22, 0.51, 0)
-size = Vector3(0.07, 0.15, 120)
-material = SubResource("StandardMaterial3D_aqh7y")
-
-[node name="Platform" type="Node3D" parent="." unique_id=1133158891]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0, 0)
-
-[node name="Edge" type="CSGBox3D" parent="Platform" unique_id=568838053]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
-size = Vector3(3.5, 0.6, 24)
-material = SubResource("ShaderMaterial_8nmif")
-
-[node name="Post" type="CSGBox3D" parent="Platform" unique_id=1085837532]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 1.9, -4.5)
-size = Vector3(0.14, 2.6, 0.14)
-material = SubResource("ShaderMaterial_6wvyb")
-
-[node name="@CSGBox3D@3" type="CSGBox3D" parent="Platform" unique_id=294592173]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 1.9, -4.5)
-size = Vector3(0.14, 2.6, 0.14)
-material = SubResource("ShaderMaterial_6wvyb")
-
-[node name="@CSGBox3D@4" type="CSGBox3D" parent="Platform" unique_id=581702127]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 1.9, 4.5)
-size = Vector3(0.14, 2.6, 0.14)
-material = SubResource("ShaderMaterial_6wvyb")
-
-[node name="@CSGBox3D@5" type="CSGBox3D" parent="Platform" unique_id=535549799]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 1.9, 4.5)
-size = Vector3(0.14, 2.6, 0.14)
-material = SubResource("ShaderMaterial_6wvyb")
-
-[node name="Roof" type="CSGBox3D" parent="Platform" unique_id=1101459932]
-transform = Transform3D(0.9975641, -0.06975647, 0, 0.06975647, 0.9975641, 0, 0, 0, 1, 0, 3.28, 0)
-size = Vector3(3.6, 0.16, 11)
-material = SubResource("ShaderMaterial_o0f5x")
-
-[node name="Bench" type="CSGBox3D" parent="Platform" unique_id=1755883489]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -0.9, 0.82, 1.5)
-size = Vector3(1.8, 0.45, 0.5)
-material = SubResource("ShaderMaterial_6wvyb")
-
-[node name="Shelter" type="VisualInstance3D" parent="Platform" unique_id=2075745715]
-unique_name_in_owner = false
-process_mode = 0
-process_priority = 0
-process_physics_priority = 0
-process_thread_group = 0
-physics_interpolation_mode = 0
-auto_translate_mode = 0
-editor_description = ""
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
-rotation_edit_mode = 0
-rotation_order = 2
-top_level = false
-visible = true
-visibility_parent = NodePath("")
-layers = 1
-script = ExtResource("2_mujsb")
-size = Vector3(3.4, 2.7, 10.6)
-
-[node name="House" type="Node3D" parent="." unique_id=1311646093]
-transform = Transform3D(0.95105654, 0, 0.309017, 0, 1, 0, -0.309017, 0, 0.95105654, -11, 0, -10)
-
-[node name="Walls" type="CSGBox3D" parent="House" unique_id=345266481]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
-size = Vector3(6, 3.6, 5)
-material = SubResource("ShaderMaterial_jvwcr")
-
-[node name="Roof" type="CSGBox3D" parent="House" unique_id=252737706]
-transform = Transform3D(1, 0, 0, 0, 0.7880108, 0.6156615, 0, -0.6156615, 0.7880108, 0, 4.45, -1.32)
-size = Vector3(6.6, 0.18, 3.4)
-material = SubResource("ShaderMaterial_afebi")
-
-[node name="@CSGBox3D@6" type="CSGBox3D" parent="House" unique_id=1500687519]
-transform = Transform3D(1, 0, 0, 0, 0.7880108, -0.6156615, 0, 0.6156615, 0.7880108, 0, 4.45, 1.32)
-size = Vector3(6.6, 0.18, 3.4)
-material = SubResource("ShaderMaterial_afebi")
-
-[node name="Gables" type="CSGPolygon3D" parent="House" unique_id=48244542]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 2.98, 3.6, 0)
-polygon = PackedVector2Array(-2.5, 0, 2.5, 0, 0, 1.95)
-depth = 5.96
-material = SubResource("ShaderMaterial_jvwcr")
-
-[node name="Window" type="CSGBox3D" parent="House" unique_id=116580009]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 2, 2.52)
-size = Vector3(1, 1.2, 0.08)
-material = SubResource("ShaderMaterial_d7u64")
-
-[node name="@CSGBox3D@7" type="CSGBox3D" parent="House" unique_id=1898532447]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 2, 2.52)
-size = Vector3(1, 1.2, 0.08)
-material = SubResource("ShaderMaterial_d7u64")
-
-[node name="Door" type="CSGBox3D" parent="House" unique_id=1407729718]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 2.52)
-size = Vector3(1, 2.1, 0.08)
-material = SubResource("ShaderMaterial_xl7dv")
-
-[node name="@Node3D@8" type="Node3D" parent="." unique_id=1860956367]
-transform = Transform3D(0.9135454, 0, -0.40673664, 0, 1, 0, 0.40673664, 0, 0.9135454, 14, 0, -16)
-
-[node name="Walls" type="CSGBox3D" parent="@Node3D@8" unique_id=1750800819]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
-size = Vector3(6, 3.6, 5)
-material = SubResource("ShaderMaterial_fyea7")
-
-[node name="Roof" type="CSGBox3D" parent="@Node3D@8" unique_id=1622658317]
-transform = Transform3D(1, 0, 0, 0, 0.7880108, 0.6156615, 0, -0.6156615, 0.7880108, 0, 4.45, -1.32)
-size = Vector3(6.6, 0.18, 3.4)
-material = SubResource("ShaderMaterial_1wu71")
-
-[node name="@CSGBox3D@9" type="CSGBox3D" parent="@Node3D@8" unique_id=1205352546]
-transform = Transform3D(1, 0, 0, 0, 0.7880108, -0.6156615, 0, 0.6156615, 0.7880108, 0, 4.45, 1.32)
-size = Vector3(6.6, 0.18, 3.4)
-material = SubResource("ShaderMaterial_1wu71")
-
-[node name="Gables" type="CSGPolygon3D" parent="@Node3D@8" unique_id=961306892]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 2.98, 3.6, 0)
-polygon = PackedVector2Array(-2.5, 0, 2.5, 0, 0, 1.95)
-depth = 5.96
-material = SubResource("ShaderMaterial_fyea7")
-
-[node name="Window" type="CSGBox3D" parent="@Node3D@8" unique_id=1395904511]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 2, 2.52)
-size = Vector3(1, 1.2, 0.08)
-material = SubResource("ShaderMaterial_7ieyq")
-
-[node name="@CSGBox3D@10" type="CSGBox3D" parent="@Node3D@8" unique_id=1762103149]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 2, 2.52)
-size = Vector3(1, 1.2, 0.08)
-material = SubResource("ShaderMaterial_7ieyq")
-
-[node name="Door" type="CSGBox3D" parent="@Node3D@8" unique_id=260639739]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 2.52)
-size = Vector3(1, 2.1, 0.08)
-material = SubResource("ShaderMaterial_uwcpf")
-
-[node name="Tree" type="Node3D" parent="." unique_id=809588897]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, -18)
-
-[node name="Trunk" type="CSGCylinder3D" parent="Tree" unique_id=518040960]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
-radius = 0.18
-height = 1.4
-material = SubResource("ShaderMaterial_ai7sl")
-
-[node name="Crown" type="CSGCylinder3D" parent="Tree" unique_id=770687033]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.68, 0)
-radius = 1.2
-height = 1.68
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_501sk")
-
-[node name="@CSGCylinder3D@11" type="CSGCylinder3D" parent="Tree" unique_id=558083380]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.48, 0)
-radius = 0.92
-height = 1.68
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_501sk")
-
-[node name="@CSGCylinder3D@12" type="CSGCylinder3D" parent="Tree" unique_id=1881991148]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.28, 0)
-radius = 0.64
-height = 1.68
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_501sk")
-
-[node name="@Node3D@13" type="Node3D" parent="." unique_id=1197417315]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, -22)
-
-[node name="Trunk" type="CSGCylinder3D" parent="@Node3D@13" unique_id=253014373]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.91, 0)
-radius = 0.18
-height = 1.82
-material = SubResource("ShaderMaterial_jhedj")
-
-[node name="Crown" type="CSGCylinder3D" parent="@Node3D@13" unique_id=935946041]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.184, 0)
-radius = 1.56
-height = 2.184
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_74u1s")
-
-[node name="@CSGCylinder3D@14" type="CSGCylinder3D" parent="@Node3D@13" unique_id=90736950]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.224, 0)
-radius = 1.196
-height = 2.184
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_74u1s")
-
-[node name="@CSGCylinder3D@15" type="CSGCylinder3D" parent="@Node3D@13" unique_id=1861247548]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.264, 0)
-radius = 0.832
-height = 2.184
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_74u1s")
-
-[node name="@Node3D@16" type="Node3D" parent="." unique_id=863894758]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, -20)
-
-[node name="Trunk" type="CSGCylinder3D" parent="@Node3D@16" unique_id=1886531605]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.12, 0)
-radius = 0.18
-height = 2.24
-material = SubResource("ShaderMaterial_i4hiu")
-
-[node name="Crown" type="CSGCylinder3D" parent="@Node3D@16" unique_id=1513138270]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.688, 0)
-radius = 1.92
-height = 2.688
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_so0v0")
-
-[node name="@CSGCylinder3D@17" type="CSGCylinder3D" parent="@Node3D@16" unique_id=1121109699]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.968, 0)
-radius = 1.472
-height = 2.688
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_so0v0")
-
-[node name="@CSGCylinder3D@18" type="CSGCylinder3D" parent="@Node3D@16" unique_id=393308774]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.248, 0)
-radius = 1.024
-height = 2.688
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_so0v0")
-
-[node name="@Node3D@19" type="Node3D" parent="." unique_id=2031520311]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0, -24)
-
-[node name="Trunk" type="CSGCylinder3D" parent="@Node3D@19" unique_id=677199999]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.33, 0)
-radius = 0.18
-height = 2.66
-material = SubResource("ShaderMaterial_4hajp")
-
-[node name="Crown" type="CSGCylinder3D" parent="@Node3D@19" unique_id=784070286]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.192, 0)
-radius = 2.28
-height = 3.192
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_6pff1")
-
-[node name="@CSGCylinder3D@20" type="CSGCylinder3D" parent="@Node3D@19" unique_id=505464793]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.712, 0)
-radius = 1.748
-height = 3.192
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_6pff1")
-
-[node name="@CSGCylinder3D@21" type="CSGCylinder3D" parent="@Node3D@19" unique_id=1829489195]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.232, 0)
-radius = 1.216
-height = 3.192
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_6pff1")
-
-[node name="@Node3D@22" type="Node3D" parent="." unique_id=1376172508]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0, 2)
-
-[node name="Trunk" type="CSGCylinder3D" parent="@Node3D@22" unique_id=1253461586]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
-radius = 0.18
-height = 1.4
-material = SubResource("ShaderMaterial_by76o")
-
-[node name="Crown" type="CSGCylinder3D" parent="@Node3D@22" unique_id=821498301]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.68, 0)
-radius = 1.2
-height = 1.68
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_gmln5")
-
-[node name="@CSGCylinder3D@23" type="CSGCylinder3D" parent="@Node3D@22" unique_id=1668192512]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.48, 0)
-radius = 0.92
-height = 1.68
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_gmln5")
-
-[node name="@CSGCylinder3D@24" type="CSGCylinder3D" parent="@Node3D@22" unique_id=1535573612]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.28, 0)
-radius = 0.64
-height = 1.68
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_gmln5")
-
-[node name="@Node3D@25" type="Node3D" parent="." unique_id=201406878]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19, 0, -4)
-
-[node name="Trunk" type="CSGCylinder3D" parent="@Node3D@25" unique_id=908865561]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.91, 0)
-radius = 0.18
-height = 1.82
-material = SubResource("ShaderMaterial_sybos")
-
-[node name="Crown" type="CSGCylinder3D" parent="@Node3D@25" unique_id=1517411212]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.184, 0)
-radius = 1.56
-height = 2.184
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_ljheq")
-
-[node name="@CSGCylinder3D@26" type="CSGCylinder3D" parent="@Node3D@25" unique_id=928248720]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.224, 0)
-radius = 1.196
-height = 2.184
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_ljheq")
-
-[node name="@CSGCylinder3D@27" type="CSGCylinder3D" parent="@Node3D@25" unique_id=15278125]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.264, 0)
-radius = 0.832
-height = 2.184
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_ljheq")
-
-[node name="@Node3D@28" type="Node3D" parent="." unique_id=1335056380]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0, 3)
-
-[node name="Trunk" type="CSGCylinder3D" parent="@Node3D@28" unique_id=1949073655]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.12, 0)
-radius = 0.18
-height = 2.24
-material = SubResource("ShaderMaterial_tdih5")
-
-[node name="Crown" type="CSGCylinder3D" parent="@Node3D@28" unique_id=742855450]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.688, 0)
-radius = 1.92
-height = 2.688
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_jsfvh")
-
-[node name="@CSGCylinder3D@29" type="CSGCylinder3D" parent="@Node3D@28" unique_id=1909783967]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.968, 0)
-radius = 1.472
-height = 2.688
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_jsfvh")
-
-[node name="@CSGCylinder3D@30" type="CSGCylinder3D" parent="@Node3D@28" unique_id=38984429]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.248, 0)
-radius = 1.024
-height = 2.688
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_jsfvh")
-
-[node name="@Node3D@31" type="Node3D" parent="." unique_id=71773558]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0, -6)
-
-[node name="Trunk" type="CSGCylinder3D" parent="@Node3D@31" unique_id=497202398]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.33, 0)
-radius = 0.18
-height = 2.66
-material = SubResource("ShaderMaterial_ievu6")
-
-[node name="Crown" type="CSGCylinder3D" parent="@Node3D@31" unique_id=377858478]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.192, 0)
-radius = 2.28
-height = 3.192
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_86dq0")
-
-[node name="@CSGCylinder3D@32" type="CSGCylinder3D" parent="@Node3D@31" unique_id=1764976397]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.712, 0)
-radius = 1.748
-height = 3.192
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_86dq0")
-
-[node name="@CSGCylinder3D@33" type="CSGCylinder3D" parent="@Node3D@31" unique_id=1418931013]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.232, 0)
-radius = 1.216
-height = 3.192
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_86dq0")
-
-[node name="@Node3D@34" type="Node3D" parent="." unique_id=1651406512]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 0, -16)
-
-[node name="Trunk" type="CSGCylinder3D" parent="@Node3D@34" unique_id=1298973413]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
-radius = 0.18
-height = 1.4
-material = SubResource("ShaderMaterial_bbi5j")
-
-[node name="Crown" type="CSGCylinder3D" parent="@Node3D@34" unique_id=1871984200]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.68, 0)
-radius = 1.2
-height = 1.68
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_v5ydg")
-
-[node name="@CSGCylinder3D@35" type="CSGCylinder3D" parent="@Node3D@34" unique_id=1674158138]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.48, 0)
-radius = 0.92
-height = 1.68
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_v5ydg")
-
-[node name="@CSGCylinder3D@36" type="CSGCylinder3D" parent="@Node3D@34" unique_id=749949735]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.28, 0)
-radius = 0.64
-height = 1.68
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_v5ydg")
-
-[node name="@Node3D@37" type="Node3D" parent="." unique_id=1472643831]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0, -28)
-
-[node name="Trunk" type="CSGCylinder3D" parent="@Node3D@37" unique_id=233857199]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.91, 0)
-radius = 0.18
-height = 1.82
-material = SubResource("ShaderMaterial_5c32y")
-
-[node name="Crown" type="CSGCylinder3D" parent="@Node3D@37" unique_id=678272506]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.184, 0)
-radius = 1.56
-height = 2.184
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_013bi")
-
-[node name="@CSGCylinder3D@38" type="CSGCylinder3D" parent="@Node3D@37" unique_id=646859311]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.224, 0)
-radius = 1.196
-height = 2.184
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_013bi")
-
-[node name="@CSGCylinder3D@39" type="CSGCylinder3D" parent="@Node3D@37" unique_id=366371661]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.264, 0)
-radius = 0.832
-height = 2.184
-sides = 10
-cone = true
-material = SubResource("ShaderMaterial_013bi")
-
-[node name="Puddle" type="Node3D" parent="." unique_id=1705364353]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0, 2.5)
-script = ExtResource("3_f4uwn")
-mask_texture = SubResource("GradientTexture2D_ae4j4")
-mesh = SubResource("PlaneMesh_o5oa8")
-surface_height_offset = 0.01
-visibility_range_begin = 30.0
-visibility_range_end = 45.0
-
-[node name="@Node3D@40" type="Node3D" parent="." unique_id=1965119735]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 5)
-script = ExtResource("3_f4uwn")
-mask_texture = SubResource("GradientTexture2D_1pr8q")
-mesh = SubResource("PlaneMesh_dlgmo")
-surface_height_offset = 0.01
-visibility_range_begin = 30.0
-visibility_range_end = 45.0
-
-[node name="@Node3D@41" type="Node3D" parent="." unique_id=1398120867]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0, -3)
-script = ExtResource("3_f4uwn")
-mask_texture = SubResource("GradientTexture2D_coeav")
-mesh = SubResource("PlaneMesh_07e4y")
-surface_height_offset = 0.01
-visibility_range_begin = 30.0
-visibility_range_end = 45.0
-
-[node name="Camera" type="Camera3D" parent="." unique_id=339771702]
-transform = Transform3D(0.99026805, 0.012129734, -0.13864352, 0, 0.9961947, 0.08715574, 0.1391731, -0.08630754, 0.9864998, -1.5, 1.75, 11)
-fov = 70.0
-script = ExtResource("4_078il")
-
-[node name="Weather" type="Node3D" parent="." unique_id=21140350]
-script = ExtResource("5_utuyt")
+material = ExtResource("1_mcdut")
+
+[node name="Weather" type="Node3D" parent="." unique_id=478909986]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.682942, 9.417702, 3.0806046)
+script = ExtResource("11_jvwcr")
 precipitation_intensity = 0.5
 snow_from_temperature = true
 air_temperature = 6.0
 latitude = 50.06
 date_month = 11
 date_day = 15
+wetness = 0.005033376666666645
 global_wind_direction = Vector2(0.9, 0.4)
 global_wind_speed = 3.0
 
-[node name="UI" type="CanvasLayer" parent="." unique_id=434106897]
+[node name="Track" type="Node3D" parent="." unique_id=394368338]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0, 0)
 
-[node name="Controls" type="PanelContainer" parent="UI" unique_id=299032487]
+[node name="Ballast" type="CSGBox3D" parent="Track" unique_id=1766580530]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+size = Vector3(4, 0.3, 120)
+material = ExtResource("2_2jwgm")
+
+[node name="Sleepers" type="MultiMeshInstance3D" parent="Track" unique_id=1333785822]
+multimesh = SubResource("MultiMesh_7ieyq")
+
+[node name="RailLeft" type="CSGBox3D" parent="Track" unique_id=695057489]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.72, 0.51, 0)
+size = Vector3(0.07, 0.15, 120)
+material = ExtResource("4_krmnu")
+
+[node name="RailRight" type="CSGBox3D" parent="Track" unique_id=166505244]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.72, 0.51, 0)
+size = Vector3(0.07, 0.15, 120)
+material = ExtResource("4_krmnu")
+
+[node name="Platform" parent="." unique_id=501184658 instance=ExtResource("5_g6u38")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0, 0)
+
+[node name="Houses" type="Node3D" parent="." unique_id=36367194]
+
+[node name="HouseWest" parent="Houses" unique_id=1002496546 instance=ExtResource("6_t62nm")]
+transform = Transform3D(0.95105654, 0, 0.309017, 0, 1, 0, -0.309017, 0, 0.95105654, -11, 0, -10)
+
+[node name="HouseEast" parent="Houses" unique_id=1674955911 instance=ExtResource("6_t62nm")]
+transform = Transform3D(0.9135454, 0, -0.40673664, 0, 1, 0, 0.40673664, 0, 0.9135454, 14, 0, -16)
+
+[node name="Trees" type="Node3D" parent="." unique_id=1716456273]
+
+[node name="Tree01" parent="Trees" unique_id=1398524866 instance=ExtResource("7_aqh7y")]
+transform = Transform3D(0.85, 0, 0, 0, 0.85, 0, 0, 0, 0.85, -6, 0, -18)
+
+[node name="Tree02" parent="Trees" unique_id=824032053 instance=ExtResource("7_aqh7y")]
+transform = Transform3D(0.85454005, 0, 0.64394206, 0, 1.07, 0, -0.64394206, 0, 0.85454005, -2, 0, -22)
+
+[node name="Tree03" parent="Trees" unique_id=227175983 instance=ExtResource("7_aqh7y")]
+transform = Transform3D(0.35557222, 0, 1.2400275, 0, 1.29, 0, -1.2400275, 0, 0.35557222, 4, 0, -20)
+
+[node name="Tree04" parent="Trees" unique_id=403062884 instance=ExtResource("7_aqh7y")]
+transform = Transform3D(-0.5411356, 0, 1.4097065, 0, 1.51, 0, -1.4097065, 0, -0.5411356, 9, 0, -24)
+
+[node name="Tree05" parent="Trees" unique_id=1701160788 instance=ExtResource("7_aqh7y")]
+transform = Transform3D(-0.7208409, 0, 0.45043144, 0, 0.85, 0, -0.45043144, 0, -0.7208409, -16, 0, 2)
+
+[node name="Tree06" parent="Trees" unique_id=968097583 instance=ExtResource("7_aqh7y")]
+transform = Transform3D(-1.0659285, 0, -0.09325672, 0, 1.07, 0, 0.09325672, 0, -1.0659285, -19, 0, -4)
+
+[node name="Tree07" parent="Trees" unique_id=9196513 instance=ExtResource("7_aqh7y")]
+transform = Transform3D(-0.9586568, 0, -0.8631785, 0, 1.29, 0, 0.8631785, 0, -0.9586568, 18, 0, 3)
+
+[node name="Tree08" parent="Trees" unique_id=1532322520 instance=ExtResource("7_aqh7y")]
+transform = Transform3D(-0.28812137, 0, -1.4822571, 0, 1.51, 0, 1.4822571, 0, -0.28812137, 20, 0, -6)
+
+[node name="Tree09" parent="Trees" unique_id=2008688440 instance=ExtResource("7_aqh7y")]
+transform = Transform3D(0.37261537, 0, -0.763975, 0, 0.85, 0, 0.763975, 0, 0.37261537, -24, 0, -16)
+
+[node name="Tree10" parent="Trees" unique_id=78496439 instance=ExtResource("7_aqh7y")]
+transform = Transform3D(0.953377, 0, -0.48576987, 0, 1.07, 0, 0.48576987, 0, 0.953377, 24, 0, -28)
+
+[node name="Puddles" type="Node3D" parent="." unique_id=473143292]
+
+[node name="PuddleByThePlatform" parent="Puddles" unique_id=1738118484 instance=ExtResource("8_8nmif")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0, 2.5)
+mask_texture = SubResource("GradientTexture2D_s54oc")
+mesh = SubResource("PlaneMesh_xur33")
+
+[node name="PuddleByTheTrack" parent="Puddles" unique_id=843584959 instance=ExtResource("8_8nmif")]
+transform = Transform3D(0.60621774, 0, 0.35, 0, 0.7, 0, -0.35, 0, 0.60621774, 5, 0, 5)
+mask_texture = SubResource("GradientTexture2D_s54oc")
+mesh = SubResource("PlaneMesh_xur33")
+
+[node name="PuddleOnTheGreen" parent="Puddles" unique_id=1754091043 instance=ExtResource("8_8nmif")]
+transform = Transform3D(1.2216004, 0, -0.44462615, 0, 1.3, 0, 0.44462615, 0, 1.2216004, -8, 0, -3)
+mask_texture = SubResource("GradientTexture2D_s54oc")
+mesh = SubResource("PlaneMesh_xur33")
+
+[node name="Camera" type="Camera3D" parent="." unique_id=857367973]
+transform = Transform3D(0.99026805, 0.012129734, -0.13864352, 0, 0.9961947, 0.08715574, 0.1391731, -0.08630754, 0.9864998, -1.5, 1.75, 11)
+fov = 70.0
+script = ExtResource("10_o0f5x")
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=1358411406]
+
+[node name="Controls" type="PanelContainer" parent="UI" unique_id=1705838350]
 offset_left = 12.0
 offset_top = 12.0
 offset_right = 12.0
 offset_bottom = 12.0
-script = ExtResource("6_k71oh")
+script = ExtResource("12_afebi")
 weather_path = NodePath("../../Weather")

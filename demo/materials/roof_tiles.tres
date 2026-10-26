@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://weather_lit.gdshader" id="1_4lt53"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_4lt53")
+shader_parameter/base_color = Color(0.4, 0.17, 0.13, 1)
+shader_parameter/variation = 0.15
+shader_parameter/roughness_value = 0.65

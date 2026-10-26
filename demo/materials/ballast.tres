@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://weather_lit.gdshader" id="1_npvlv"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_npvlv")
+shader_parameter/base_color = Color(0.36, 0.34, 0.31, 1)
+shader_parameter/variation = 0.5
+shader_parameter/roughness_value = 0.95
