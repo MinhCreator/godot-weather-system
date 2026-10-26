@@ -47,11 +47,27 @@ const MAX_PRECIPITATION_EXCLUSION_VOLUMES := 4
     set(value):
         precipitation_snow = clampf(value, 0.0, 1.0)
         _weather_input_changed()
+enum TemperatureUnit { CELSIUS, FAHRENHEIT }
+## The unit air_temperature, snow_temperature_max and rain_temperature_min are in; changing it
+## converts them, so the temperature stays what it was. The weather works in degrees Celsius.
+@export var temperature_unit: TemperatureUnit = TemperatureUnit.CELSIUS:
+    set(value):
+        if value == temperature_unit:
+            return
+        var air := get_air_temperature_celsius()
+        var snow_max := _to_celsius(snow_temperature_max)
+        var rain_min := _to_celsius(rain_temperature_min)
+        temperature_unit = value
+        air_temperature = _from_celsius(air)
+        snow_temperature_max = _from_celsius(snow_max)
+        rain_temperature_min = _from_celsius(rain_min)
+        notify_property_list_changed()
 ## Snow below snow_temperature_max, rain above rain_temperature_min, sleet between them
 @export var snow_from_temperature: bool = false:
     set(value):
         snow_from_temperature = value
         _weather_input_changed()
+## The air's temperature, in temperature_unit
 @export_range(-50.0, 50.0, 0.1, "suffix:°C") var air_temperature: float = 10.0:
     set(value):
         air_temperature = value
@@ -115,7 +131,8 @@ const MAX_PRECIPITATION_EXCLUSION_VOLUMES := 4
             _refresh_editor_preview()
 
 @export_group("Wind")
-@export_range(0.0, 16.0, 0.01) var precipitation_wind_strength: float = 4.0:
+## Metres a second a full precipitation adds to the wind
+@export_range(0.0, 30.0, 0.01, "suffix:m/s") var precipitation_wind_strength: float = 4.0:
     set(value):
         precipitation_wind_strength = maxf(value, 0.0)
         if is_inside_tree():
@@ -213,8 +230,8 @@ const MAX_PRECIPITATION_EXCLUSION_VOLUMES := 4
 @export_range(0.1, 5.0, 0.01, "suffix:m/s") var snow_fall_speed: float = 1.0
 ## How far the flakes sway to the sides
 @export_range(0.0, 1.5, 0.01, "suffix:m") var snow_sway: float = 0.25
-## Metres a second the snow drifts at per unit of wind speed
-@export_range(0.0, 10.0, 0.01) var snow_wind_drift: float = 1.5
+## How much of the wind's speed the snow drifts at
+@export_range(0.0, 2.0, 0.01) var snow_wind_drift: float = 1.0
 ## Flakes to a cell of the field, relative to the default
 @export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
 
@@ -297,7 +314,8 @@ const MAX_PRECIPITATION_EXCLUSION_VOLUMES := 4
         if is_inside_tree():
             _push_weather_server_settings()
             _apply_weather_state(true)
-@export_range(0.0, 10.0, 0.01, "or_greater") var global_wind_speed: float = 1.0:
+## The wind's speed at the ground, in metres a second (before the gusts and the precipitation's)
+@export_range(0.0, 40.0, 0.01, "or_greater", "suffix:m/s") var global_wind_speed: float = 1.0:
     set(value):
         global_wind_speed = maxf(value, 0.0)
         if is_inside_tree():
@@ -421,15 +439,50 @@ func set_precipitation_snow(value: float) -> void:
     precipitation_snow = value
 
 
+## In temperature_unit
 func set_air_temperature(value: float) -> void:
     air_temperature = value
+
+
+## In degrees Celsius, whatever temperature_unit is
+func set_air_temperature_celsius(value: float) -> void:
+    air_temperature = _from_celsius(value)
 
 
 ## How much of the precipitation is snow (0 - 1): precipitation_snow, or out of air_temperature
 func get_snow_fraction() -> float:
     if not snow_from_temperature:
         return precipitation_snow
-    return 1.0 - _smooth_factor(air_temperature, snow_temperature_max, maxf(rain_temperature_min, snow_temperature_max + 0.01))
+    var snow_max := _to_celsius(snow_temperature_max)
+    var rain_min := maxf(_to_celsius(rain_temperature_min), snow_max + 0.01)
+    return 1.0 - _smooth_factor(get_air_temperature_celsius(), snow_max, rain_min)
+
+
+func get_air_temperature_celsius() -> float:
+    return _to_celsius(air_temperature)
+
+
+## A temperature in temperature_unit, in degrees Celsius
+func _to_celsius(value: float) -> float:
+    return (value - 32.0) * 5.0 / 9.0 if temperature_unit == TemperatureUnit.FAHRENHEIT else value
+
+
+func _from_celsius(value: float) -> float:
+    return value * 9.0 / 5.0 + 32.0 if temperature_unit == TemperatureUnit.FAHRENHEIT else value
+
+
+func _validate_property(property: Dictionary) -> void:
+    # the temperatures' ranges and suffix follow temperature_unit
+    var ranges := {&"air_temperature": Vector2(-50.0, 50.0), &"snow_temperature_max": Vector2(-10.0, 10.0),
+        &"rain_temperature_min": Vector2(-10.0, 10.0)}
+    var name := StringName(property["name"])
+    if not ranges.has(name):
+        return
+    var limits: Vector2 = ranges[name]
+    if temperature_unit == TemperatureUnit.FAHRENHEIT:
+        property["hint_string"] = "%.1f,%.1f,0.1,suffix:°F" % [limits.x * 1.8 + 32.0, limits.y * 1.8 + 32.0]
+    else:
+        property["hint_string"] = "%.1f,%.1f,0.1,suffix:°C" % [limits.x, limits.y]
 
 
 func _weather_input_changed() -> void:
@@ -572,7 +625,7 @@ func _push_weather_server_settings() -> void:
     WeatherServer.configure_weather_state(get_world_3d(), {
         "precipitation_intensity": precipitation_intensity,
         "snow_fraction": get_snow_fraction(),
-        "air_temperature": air_temperature,
+        "air_temperature": get_air_temperature_celsius(),
         "cloud_density": cloud_density,
         "cloud_overcast_intensity": cloud_overcast_intensity,
         "storm_intensity": storm_intensity,
