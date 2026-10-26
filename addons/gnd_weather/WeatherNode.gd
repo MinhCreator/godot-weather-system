@@ -174,17 +174,44 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
 @export_range(0.0, 1.0, 0.01) var wind_influence: float = 0.35
 
 @export_group("Precipitation")
+## How far above the camera the layers of precipitation are centred
 @export var follow_height: float = 7.5
+## Half the size of the box about the camera the near layers fill
 @export var near_emission_extents: Vector3 = Vector3(4.6, 3.0, 4.6)
+## Half the size of the box about the camera the mid layers fill
 @export var mid_emission_extents: Vector3 = Vector3(4.2, 2.8, 4.2)
+## How many cells of the field the layers have, relative to the default
 @export_range(0.1, 8.0, 0.01) var precipitation_mesh_density: float = 1.0:
     set(value):
         precipitation_mesh_density = maxf(value, 0.1)
         _invalidate_precipitation_field_state_cache()
         _refresh_editor_preview()
-@export_range(1.0, 80.0, 0.1) var base_fall_speed: float = 26.0
+## How fast the near layers fall, relative to the kind's speed
 @export_range(0.1, 4.0, 0.01) var near_layer_speed_multiplier: float = 1.0
+## How fast the mid layers fall, relative to the kind's speed
 @export_range(0.1, 4.0, 0.01) var mid_layer_speed_multiplier: float = 0.78
+## The mid layers, further from the camera
+@export var mid_layer_enabled: bool = true
+@export_range(0.0, 1.0, 0.01) var sheltered_volumetric_emission_scale: float = 0.0:
+    set(value):
+        sheltered_volumetric_emission_scale = clampf(value, 0.0, 1.0)
+        if is_inside_tree():
+            _push_weather_server_settings()
+            _apply_weather_state(true)
+            _refresh_editor_preview()
+@export_subgroup("Rain")
+## How fast the rain falls
+@export_range(1.0, 80.0, 0.1) var base_fall_speed: float = 26.0
+@export var near_rain_color: Color = Color(0.72, 0.74, 0.76, 0.08):
+    set(value):
+        near_rain_color = value
+        _sync_precipitation_materials()
+        _refresh_editor_preview()
+@export var mid_rain_color: Color = Color(0.66, 0.68, 0.72, 0.055):
+    set(value):
+        mid_rain_color = value
+        _sync_precipitation_materials()
+        _refresh_editor_preview()
 @export_range(0.0, 1.0, 0.01) var near_rain_blur: float = 0.74:
     set(value):
         near_rain_blur = clampf(value, 0.0, 1.0)
@@ -205,24 +232,7 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
         mid_rain_glow = clampf(value, 0.0, 1.0)
         _sync_precipitation_materials()
         _refresh_editor_preview()
-@export var mid_layer_enabled: bool = true
-@export_range(0.0, 1.0, 0.01) var sheltered_volumetric_emission_scale: float = 0.0:
-    set(value):
-        sheltered_volumetric_emission_scale = clampf(value, 0.0, 1.0)
-        if is_inside_tree():
-            _push_weather_server_settings()
-            _apply_weather_state(true)
-            _refresh_editor_preview()
-@export var near_rain_color: Color = Color(0.72, 0.74, 0.76, 0.08):
-    set(value):
-        near_rain_color = value
-        _sync_precipitation_materials()
-        _refresh_editor_preview()
-@export var mid_rain_color: Color = Color(0.66, 0.68, 0.72, 0.055):
-    set(value):
-        mid_rain_color = value
-        _sync_precipitation_materials()
-        _refresh_editor_preview()
+## How bright the rain's streaks are
 @export_range(0.0, 1.0, 0.01) var visual_intensity = 0.50:
     set(value):
         visual_intensity = clampf(value, 0.0, 1.0)
@@ -248,8 +258,7 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
         rain_specular_fade_end = value
         _sync_precipitation_materials()
         _refresh_editor_preview()
-
-@export_group("Snow")
+@export_subgroup("Snow")
 @export var near_snow_color: Color = Color(1.0, 1.0, 1.0, 0.85):
     set(value):
         near_snow_color = value
@@ -267,6 +276,24 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
 @export_range(0.0, 2.0, 0.01) var snow_wind_drift: float = 0.6
 ## Flakes to a cell of the field, relative to the default
 @export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
+@export_subgroup("Field")
+@export_range(0.1, 4.0, 0.05) var near_field_spacing: float = 0.8
+@export_range(0.1, 4.0, 0.05) var mid_field_spacing: float = 1.35
+@export_range(0.0, 1.0, 0.01) var near_field_jitter: float = 0.38
+@export_range(0.0, 1.0, 0.01) var mid_field_jitter: float = 0.48
+@export_subgroup("Probes")
+@export_range(1, 256, 1) var precipitation_probe_max_count: int = 24:
+    set(value):
+        precipitation_probe_max_count = maxi(value, 1)
+        if is_inside_tree():
+            _push_precipitation_probe_config()
+            _refresh_editor_preview()
+@export_range(0.1, 100.0, 0.1) var precipitation_probe_distance: float = 8.0:
+    set(value):
+        precipitation_probe_distance = maxf(value, 0.1)
+        if is_inside_tree():
+            _push_precipitation_probe_config()
+            _refresh_editor_preview()
 
 @export_group("Season")
 ## Where the weather is, in degrees (south negative), and the date: they make the season
@@ -332,26 +359,6 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
     set(value):
         drying_hours = value
         _weather_input_changed()
-
-@export_group("Precipitation Field")
-@export_range(0.1, 4.0, 0.05) var near_field_spacing: float = 0.8
-@export_range(0.1, 4.0, 0.05) var mid_field_spacing: float = 1.35
-@export_range(0.0, 1.0, 0.01) var near_field_jitter: float = 0.38
-@export_range(0.0, 1.0, 0.01) var mid_field_jitter: float = 0.48
-
-@export_group("Precipitation Probes")
-@export_range(1, 256, 1) var precipitation_probe_max_count: int = 24:
-    set(value):
-        precipitation_probe_max_count = maxi(value, 1)
-        if is_inside_tree():
-            _push_precipitation_probe_config()
-            _refresh_editor_preview()
-@export_range(0.1, 100.0, 0.1) var precipitation_probe_distance: float = 8.0:
-    set(value):
-        precipitation_probe_distance = maxf(value, 0.1)
-        if is_inside_tree():
-            _push_precipitation_probe_config()
-            _refresh_editor_preview()
 
 @export_group("Storm")
 @export var lightning_enabled: bool = true:
