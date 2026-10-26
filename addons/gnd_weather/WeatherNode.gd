@@ -308,6 +308,8 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
 @export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
 ## How much a heavy snow takes the view away (the Skydome's fog, or the Environment's without one)
 @export_range(0.0, 2.0, 0.01) var snow_visibility_loss: float = 1.0
+## Seconds the haze of a snowfall takes to gather most of the way, or to lift
+@export_range(0.0, 300.0, 0.1, "suffix:s") var snow_haze_seconds: float = 30.0
 ## The far snow, a box of 60 m about the camera, which makes a heavy snow thicken into the distance
 @export var snow_far_layer_enabled: bool = true
 
@@ -433,6 +435,8 @@ var _snow_mid: PrecipitationMesh
 var _snow_far: PrecipitationMesh
 # the Environment's own fog, which the snow thickens when there is no Skydome to do it
 var _environment_fog_saved: bool = false
+# the haze as it is, gathering towards the snowfall's or lifting
+var _snow_haze: float = 0.0
 var _environment_fog_enabled: bool = false
 var _environment_fog_density: float = 0.0
 ## How far the wind has carried the snow, summed up
@@ -528,6 +532,7 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
     _advance_snow_drift(delta)
+    _advance_snow_haze(delta)
     _update_follow_position()
     _update_weather_observer()
     WeatherServer.update_weather_state(get_world_3d(), delta)
@@ -1499,10 +1504,27 @@ func get_wind_eddy_strength() -> float:
     return global_wind_turbulence * clampf(maxf(_get_wind_speed(), 0.0) / 6.0, 0.05, 2.0) * 0.8
 
 
-## How much a heavy snow takes the view away (0 - 1)
+## How much a heavy snow takes the view away (0 - 1), as it is now
 func get_snow_haze() -> float:
+    return _snow_haze
+
+
+## The haze the snowfall makes once it has gathered
+func _get_snow_haze_target() -> float:
     var snowfall := _current_global_precipitation * _current_snow_fraction
     return clampf(pow(snowfall, 1.5) * 0.75 * snow_visibility_loss, 0.0, 1.0)
+
+
+## The haze gathers and lifts over snow_haze_seconds: it followed the snowfall at once, so a
+## temperature dropping past freezing threw a fog over everything in a frame
+func _advance_snow_haze(delta: float) -> void:
+    var target := _get_snow_haze_target()
+    if snow_haze_seconds <= 0.0 or Engine.is_editor_hint():
+        _snow_haze = target
+        return
+    _snow_haze = lerpf(_snow_haze, target, 1.0 - exp(-maxf(delta, 0.0) / snow_haze_seconds))
+    if absf(_snow_haze - target) < 0.0005:
+        _snow_haze = target
 
 
 ## Without a Skydome the snow thickens the Environment's own fog; it gets its fog back as it clears
