@@ -306,8 +306,9 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
 @export_range(0.0, 2.0, 0.01) var snow_wind_drift: float = 0.6
 ## Flakes to a cell of the field, relative to the default
 @export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
-## How much a heavy snow takes the view away (the Skydome's fog, or the Environment's without one)
-@export_range(0.0, 2.0, 0.01) var snow_visibility_loss: float = 1.0
+## How much a falling snow fogs the view (the Skydome's fog, or the Environment's without one): 0
+## not at all, 1 a heavy snowfall all but hides the world
+@export_range(0.0, 1.0, 0.01) var snow_fog_affect: float = 1.0
 ## Seconds the haze of a snowfall takes to gather most of the way, or to lift
 @export_range(0.0, 300.0, 0.1, "suffix:s") var snow_haze_seconds: float = 30.0
 ## The far snow, a box of 60 m about the camera, which makes a heavy snow thicken into the distance
@@ -1512,7 +1513,7 @@ func get_snow_haze() -> float:
 ## The haze the snowfall makes once it has gathered
 func _get_snow_haze_target() -> float:
     var snowfall := _current_global_precipitation * _current_snow_fraction
-    return clampf(pow(snowfall, 1.5) * 0.75 * snow_visibility_loss, 0.0, 1.0)
+    return clampf(pow(snowfall, 1.5) * 0.75 * snow_fog_affect, 0.0, 1.0)
 
 
 ## The haze gathers and lifts over snow_haze_seconds: it followed the snowfall at once, so a
