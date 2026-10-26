@@ -83,8 +83,8 @@ latitude = 50.06
 date_month = 11
 date_day = 15
 wetness = 0.005033376666666645
-global_wind_direction = Vector2(0.9, 0.4)
-global_wind_speed = 3.0
+global_wind_direction = Vector2(1, 0)
+global_wind_speed = 1.5
 
 [node name="Track" type="Node3D" parent="." unique_id=394368338]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0, 0)

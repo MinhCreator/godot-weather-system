@@ -61,7 +61,7 @@ static func _make_default_weather_state() -> Dictionary:
         "cloud_overcast_intensity": 0.0,
         "storm_intensity": 0.0,
         "storm_fog_intensity": 0.0,
-        "precipitation_wind_strength": 4.0,
+        "precipitation_wind_strength": 2.0,
         "sheltered_volumetric_emission_scale": 0.0,
         "lightning_enabled": true,
         "lightning_min_interval": 3.2,
@@ -141,7 +141,7 @@ static func _get_weather_controlled_wind_speed_for_state(state: Dictionary, fall
     # a downpour brings its wind; a snowfall comes down in still air as often as not, and blowing
     # every flake sideways at a still wind made it fly at the camera instead of falling
     var rain_share := 1.0 - clampf(float(state.get("snow_fraction", 0.0)), 0.0, 1.0)
-    var precipitation_boost := clampf(float(state.get("precipitation_intensity", 0.0)), 0.0, 1.0) * maxf(float(state.get("precipitation_wind_strength", 4.0)), 0.0) * rain_share
+    var precipitation_boost := clampf(float(state.get("precipitation_intensity", 0.0)), 0.0, 1.0) * maxf(float(state.get("precipitation_wind_strength", 2.0)), 0.0) * rain_share
     return maxf(base_speed + precipitation_boost, 0.0)
 
 
@@ -520,7 +520,7 @@ static func get_global_wind_speed(_fallback: float = 1.0) -> float:
 
 ## How much a full precipitation adds to the wind speed in world_3d's weather (it returned the global
 ## wind's gust strength instead)
-static func get_precipitation_wind_strength(world_3d: World3D, fallback: float = 4.0) -> float:
+static func get_precipitation_wind_strength(world_3d: World3D, fallback: float = 2.0) -> float:
     if world_3d == null:
         return fallback
     var state: Dictionary = _weather_state_by_world.get(world_3d.get_instance_id(), {})

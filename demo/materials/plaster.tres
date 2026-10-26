@@ -1,6 +1,6 @@
-[gd_resource type="ShaderMaterial" format=3]
+[gd_resource type="ShaderMaterial" format=3 uid="uid://bqymsdu74at87"]
 
-[ext_resource type="Shader" path="res://weather_lit.gdshader" id="1_j6iby"]
+[ext_resource type="Shader" uid="uid://jrp1714m7m1c" path="res://weather_lit.gdshader" id="1_j6iby"]
 
 [resource]
 render_priority = 0

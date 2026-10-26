@@ -133,13 +133,44 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
             _refresh_editor_preview()
 
 @export_group("Wind")
+## Where the wind blows towards, on the ground plane (x, z); shared by everything the weather drives
+## (WeatherServer, the wind shader globals, the rain, the snow, the sky's clouds)
+@export var global_wind_direction: Vector2 = Vector2(0.8, 0.3):
+    set(value):
+        global_wind_direction = value
+        if is_inside_tree():
+            _push_weather_server_settings()
+            _apply_weather_state(true)
+## The wind's speed at the ground, in metres a second, before its gusts and the rain's own
+@export_range(0.0, 40.0, 0.01, "or_greater", "suffix:m/s") var global_wind_speed: float = 1.0:
+    set(value):
+        global_wind_speed = maxf(value, 0.0)
+        if is_inside_tree():
+            _push_weather_server_settings()
+            _apply_weather_state(true)
+## How gusty it is: 0 a steady wind, 1 gusts and lulls of up to about a quarter of its speed
+@export_range(0.0, 4.0, 0.01, "or_greater") var global_wind_turbulence: float = 1.0:
+    set(value):
+        global_wind_turbulence = maxf(value, 0.0)
+        if is_inside_tree():
+            _push_weather_server_settings()
+            _apply_weather_state(true)
 ## Metres a second a full rain adds to the wind (snow adds none)
-@export_range(0.0, 30.0, 0.01, "suffix:m/s") var precipitation_wind_strength: float = 4.0:
+@export_range(0.0, 30.0, 0.01, "suffix:m/s") var precipitation_wind_strength: float = 2.0:
     set(value):
         precipitation_wind_strength = maxf(value, 0.0)
         if is_inside_tree():
             _push_weather_server_settings()
             _refresh_editor_preview()
+## How hard the vegetation sways in the wind (the gnd_wind_strength shader global): a factor for the
+## grass' and the trees' shaders, not a speed
+@export_range(0.0, 10.0, 0.01, "or_greater") var global_wind_strength: float = 4.0:
+    set(value):
+        global_wind_strength = maxf(value, 0.0)
+        if is_inside_tree():
+            _push_weather_server_settings()
+            _apply_weather_state(true)
+## How much the wind slants the rain
 @export_range(0.0, 1.0, 0.01) var wind_influence: float = 0.35
 
 @export_group("Precipitation")
@@ -371,35 +402,6 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
         if is_inside_tree():
             _apply_weather_state(true)
             _refresh_editor_preview()
-
-@export_group("Advanced")
-@export_subgroup("Global Wind", "global_wind_")
-## Drives WeatherServer's global wind (shared by all weather consumers and wind shader globals).
-@export var global_wind_direction: Vector2 = Vector2(0.8, 0.3):
-    set(value):
-        global_wind_direction = value
-        if is_inside_tree():
-            _push_weather_server_settings()
-            _apply_weather_state(true)
-## The wind's speed at the ground, in metres a second (before the gusts and the precipitation's)
-@export_range(0.0, 40.0, 0.01, "or_greater", "suffix:m/s") var global_wind_speed: float = 1.0:
-    set(value):
-        global_wind_speed = maxf(value, 0.0)
-        if is_inside_tree():
-            _push_weather_server_settings()
-            _apply_weather_state(true)
-@export_range(0.0, 10.0, 0.01, "or_greater") var global_wind_strength: float = 4.0:
-    set(value):
-        global_wind_strength = maxf(value, 0.0)
-        if is_inside_tree():
-            _push_weather_server_settings()
-            _apply_weather_state(true)
-@export_range(0.0, 4.0, 0.01, "or_greater") var global_wind_turbulence: float = 1.0:
-    set(value):
-        global_wind_turbulence = maxf(value, 0.0)
-        if is_inside_tree():
-            _push_weather_server_settings()
-            _apply_weather_state(true)
 
 var _rain_near: PrecipitationMesh
 var _rain_mid: PrecipitationMesh

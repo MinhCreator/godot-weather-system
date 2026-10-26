@@ -32,7 +32,7 @@ func _ready() -> void:
         func(v: float) -> void: _weather.set_air_temperature_celsius(v))
     _add_slider(box, "Wind m/s", 0.0, 20.0, 0.1, _weather.global_wind_speed,
         func(v: float) -> void: _weather.global_wind_speed = v)
-    _add_slider(box, "Wind from °", 0.0, 360.0, 1.0, rad_to_deg(_weather.global_wind_direction.angle()),
+    _add_slider(box, "Wind towards °", 0.0, 360.0, 1.0, rad_to_deg(_weather.global_wind_direction.angle()),
         func(v: float) -> void: _weather.global_wind_direction = Vector2.from_angle(deg_to_rad(v)))
     _add_slider(box, "Time x", 1.0, 3600.0, 1.0, _weather.weather_time_scale,
         func(v: float) -> void: _weather.weather_time_scale = v, true)
