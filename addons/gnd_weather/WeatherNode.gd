@@ -133,7 +133,7 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
             _refresh_editor_preview()
 
 @export_group("Wind")
-## Metres a second a full precipitation adds to the wind
+## Metres a second a full rain adds to the wind (snow adds none)
 @export_range(0.0, 30.0, 0.01, "suffix:m/s") var precipitation_wind_strength: float = 4.0:
     set(value):
         precipitation_wind_strength = maxf(value, 0.0)

@@ -138,7 +138,10 @@ static func _get_weather_controlled_wind_speed_for_state(state: Dictionary, fall
     var base_speed := get_global_wind_speed(fallback)
     if state.is_empty():
         return base_speed
-    var precipitation_boost := clampf(float(state.get("precipitation_intensity", 0.0)), 0.0, 1.0) * maxf(float(state.get("precipitation_wind_strength", 4.0)), 0.0)
+    # a downpour brings its wind; a snowfall comes down in still air as often as not, and blowing
+    # every flake sideways at a still wind made it fly at the camera instead of falling
+    var rain_share := 1.0 - clampf(float(state.get("snow_fraction", 0.0)), 0.0, 1.0)
+    var precipitation_boost := clampf(float(state.get("precipitation_intensity", 0.0)), 0.0, 1.0) * maxf(float(state.get("precipitation_wind_strength", 4.0)), 0.0) * rain_share
     return maxf(base_speed + precipitation_boost, 0.0)
 
 
