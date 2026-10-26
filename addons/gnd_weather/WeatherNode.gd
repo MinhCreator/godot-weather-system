@@ -308,9 +308,9 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
 @export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
 ## How much a falling snow fogs the view (the Skydome's fog, or the Environment's without one): 0
 ## not at all, 1 a heavy snowfall all but hides the world
-@export_range(0.0, 1.0, 0.01) var snow_fog_affect: float = 0.5
+@export_range(0.0, 1.0, 0.01) var fog_snow_affect: float = 0.5
 ## Seconds the haze of a snowfall takes to gather most of the way, or to lift
-@export_range(0.0, 300.0, 0.1, "suffix:s") var snow_haze_seconds: float = 30.0
+@export_range(0.0, 300.0, 0.1, "suffix:s") var fog_snow_seconds: float = 30.0
 ## The far snow, a box of 60 m about the camera, which makes a heavy snow thicken into the distance
 @export var snow_far_layer_enabled: bool = true
 
@@ -1513,17 +1513,17 @@ func get_snow_haze() -> float:
 ## The haze the snowfall makes once it has gathered
 func _get_snow_haze_target() -> float:
     var snowfall := _current_global_precipitation * _current_snow_fraction
-    return clampf(pow(snowfall, 1.5) * 0.75 * snow_fog_affect, 0.0, 1.0)
+    return clampf(pow(snowfall, 1.5) * 0.75 * fog_snow_affect, 0.0, 1.0)
 
 
-## The haze gathers and lifts over snow_haze_seconds: it followed the snowfall at once, so a
+## The haze gathers and lifts over fog_snow_seconds: it followed the snowfall at once, so a
 ## temperature dropping past freezing threw a fog over everything in a frame
 func _advance_snow_haze(delta: float) -> void:
     var target := _get_snow_haze_target()
-    if snow_haze_seconds <= 0.0 or Engine.is_editor_hint():
+    if fog_snow_seconds <= 0.0 or Engine.is_editor_hint():
         _snow_haze = target
         return
-    _snow_haze = lerpf(_snow_haze, target, 1.0 - exp(-maxf(delta, 0.0) / snow_haze_seconds))
+    _snow_haze = lerpf(_snow_haze, target, 1.0 - exp(-maxf(delta, 0.0) / fog_snow_seconds))
     if absf(_snow_haze - target) < 0.0005:
         _snow_haze = target
 
