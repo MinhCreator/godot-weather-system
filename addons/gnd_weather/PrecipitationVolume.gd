@@ -1,12 +1,12 @@
 @tool
-class_name RainVolume
+class_name PrecipitationVolume
 extends VisualInstance3D
 
 enum VolumeShape {
     BOX,
 }
 
-@export_group("Rain")
+@export_group("Precipitation")
 @export var volume_enabled: bool = true:
     set(value):
         if volume_enabled == value:
@@ -82,7 +82,7 @@ func _notification(what: int) -> void:
         _unregister_from_weather_server()
 
 
-func is_rain_volume_enabled() -> bool:
+func is_precipitation_volume_enabled() -> bool:
     return volume_enabled
 
 
@@ -166,14 +166,14 @@ func _register_in_weather_server() -> void:
 
     _registered_world = world_3d
     _registered_volume_rid = volume_rid
-    WeatherServer.add_rain_volume(world_3d, volume_rid, self)
+    WeatherServer.add_precipitation_volume(world_3d, volume_rid, self)
 
 
 func _unregister_from_weather_server() -> void:
     if _registered_world == null or not _registered_volume_rid.is_valid():
         return
 
-    WeatherServer.remove_rain_volume(_registered_world, _registered_volume_rid)
+    WeatherServer.remove_precipitation_volume(_registered_world, _registered_volume_rid)
     _registered_world = null
     _registered_volume_rid = RID()
 
@@ -197,4 +197,4 @@ func _notify_weather_server_changed() -> void:
     var world_3d := _registered_world
     if world_3d == null:
         return
-    WeatherServer.mark_rain_volumes_changed(world_3d)
+    WeatherServer.mark_precipitation_volumes_changed(world_3d)

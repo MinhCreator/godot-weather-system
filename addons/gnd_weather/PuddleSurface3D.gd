@@ -147,7 +147,7 @@ func _sample_local_rain() -> void:
     var base_strength: float = clampf(float(weather_state.get("global_precipitation", 0.0)), 0.0, 1.0)
     var total := 0.0
     for probe_offset in PROBE_OFFSETS:
-        total += WeatherServer.get_rain_participation_strength(
+        total += WeatherServer.get_precipitation_participation_strength(
             world_3d,
             _get_probe_world_position(probe_offset),
             base_strength
