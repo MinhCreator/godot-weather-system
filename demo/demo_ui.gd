@@ -59,8 +59,9 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
     var seasons := ["winter", "spring", "summer", "autumn"]
-    _readout.text = "falling: %d%% snow   ground: snow %d%%, wet %d%%   season: %s" % [
+    _readout.text = "falling: %d%% snow, wind %.1f m/s   ground: snow %d%%, wet %d%%   season: %s" % [
         roundi(_weather.get_snow_fraction() * 100.0),
+        WeatherServer.get_final_wind_speed(_weather.get_world_3d()),
         roundi(_weather.snow_cover * 100.0),
         roundi(_weather.wetness * 100.0),
         seasons[_weather.season],
