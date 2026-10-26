@@ -199,7 +199,23 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
             _push_weather_server_settings()
             _apply_weather_state(true)
             _refresh_editor_preview()
-@export_subgroup("Rain")
+@export_range(0.1, 4.0, 0.05) var near_field_spacing: float = 0.8
+@export_range(0.1, 4.0, 0.05) var mid_field_spacing: float = 1.35
+@export_range(0.0, 1.0, 0.01) var near_field_jitter: float = 0.38
+@export_range(0.0, 1.0, 0.01) var mid_field_jitter: float = 0.48
+@export_range(1, 256, 1) var precipitation_probe_max_count: int = 24:
+    set(value):
+        precipitation_probe_max_count = maxi(value, 1)
+        if is_inside_tree():
+            _push_precipitation_probe_config()
+            _refresh_editor_preview()
+@export_range(0.1, 100.0, 0.1) var precipitation_probe_distance: float = 8.0:
+    set(value):
+        precipitation_probe_distance = maxf(value, 0.1)
+        if is_inside_tree():
+            _push_precipitation_probe_config()
+            _refresh_editor_preview()
+@export_group("Rain")
 ## How fast the rain falls
 @export_range(1.0, 80.0, 0.1) var base_fall_speed: float = 26.0
 @export var near_rain_color: Color = Color(0.72, 0.74, 0.76, 0.08):
@@ -258,7 +274,7 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
         rain_specular_fade_end = value
         _sync_precipitation_materials()
         _refresh_editor_preview()
-@export_subgroup("Snow")
+@export_group("Snow")
 @export var near_snow_color: Color = Color(1.0, 1.0, 1.0, 0.85):
     set(value):
         near_snow_color = value
@@ -276,24 +292,6 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
 @export_range(0.0, 2.0, 0.01) var snow_wind_drift: float = 0.6
 ## Flakes to a cell of the field, relative to the default
 @export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
-@export_subgroup("Field")
-@export_range(0.1, 4.0, 0.05) var near_field_spacing: float = 0.8
-@export_range(0.1, 4.0, 0.05) var mid_field_spacing: float = 1.35
-@export_range(0.0, 1.0, 0.01) var near_field_jitter: float = 0.38
-@export_range(0.0, 1.0, 0.01) var mid_field_jitter: float = 0.48
-@export_subgroup("Probes")
-@export_range(1, 256, 1) var precipitation_probe_max_count: int = 24:
-    set(value):
-        precipitation_probe_max_count = maxi(value, 1)
-        if is_inside_tree():
-            _push_precipitation_probe_config()
-            _refresh_editor_preview()
-@export_range(0.1, 100.0, 0.1) var precipitation_probe_distance: float = 8.0:
-    set(value):
-        precipitation_probe_distance = maxf(value, 0.1)
-        if is_inside_tree():
-            _push_precipitation_probe_config()
-            _refresh_editor_preview()
 
 @export_group("Season")
 ## Where the weather is, in degrees (south negative), and the date: they make the season
