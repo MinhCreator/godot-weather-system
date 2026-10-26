@@ -18,6 +18,12 @@ const NEAR_FIELD_NAME := "RainNear"
 const MID_FIELD_NAME := "RainMid"
 const SNOW_NEAR_FIELD_NAME := "SnowNear"
 const SNOW_MID_FIELD_NAME := "SnowMid"
+const SNOW_FAR_FIELD_NAME := "SnowFar"
+## The far snow's grid: cells this many metres across, this many to a side
+const SNOW_FAR_CELL := 6.0
+const SNOW_FAR_CELLS := 10
+## How far below the camera the near and mid snow reach
+const SNOW_BELOW_EYE := 2.5
 const PRECIPITATION_FIELD_COUNT_REDUCTION_SPACING_SCALE := 2.0
 const PRECIPITATION_FIELD_WIDTH_SCALE := 1.5
 const LIGHTNING_ROLL_INTERVAL_SEC := 0.1
@@ -285,13 +291,19 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
         _refresh_editor_preview()
 ## A flake's size, in metres (the mid layer's are smaller)
 @export_range(0.002, 0.08, 0.001, "suffix:m") var snow_flake_size: float = 0.022
-@export_range(0.1, 5.0, 0.01, "suffix:m/s") var snow_fall_speed: float = 1.0
+@export_range(0.1, 5.0, 0.01, "suffix:m/s") var snow_fall_speed: float = 0.5
 ## How far the flakes sway to the sides
-@export_range(0.0, 1.5, 0.01, "suffix:m") var snow_sway: float = 0.25
+@export_range(0.0, 1.5, 0.01, "suffix:m") var snow_sway: float = 0.1
 ## How much of the wind's speed the snow drifts at (near the ground, out of the full wind aloft)
 @export_range(0.0, 2.0, 0.01) var snow_wind_drift: float = 0.6
 ## Flakes to a cell of the field, relative to the default
 @export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
+## How much a gusty wind (global_wind_turbulence) whirls the snow about: a blizzard
+@export_range(0.0, 4.0, 0.01) var snow_turbulence: float = 1.0
+## How much a heavy snow takes the view away (the Skydome's fog, or the Environment's without one)
+@export_range(0.0, 2.0, 0.01) var snow_visibility_loss: float = 1.0
+## The far snow, a box of 60 m about the camera, which makes a heavy snow thicken into the distance
+@export var snow_far_layer_enabled: bool = true
 
 @export_group("Season")
 ## Where the weather is, in degrees (south negative), and the date: they make the season
@@ -412,6 +424,11 @@ var _rain_near: PrecipitationMesh
 var _rain_mid: PrecipitationMesh
 var _snow_near: PrecipitationMesh
 var _snow_mid: PrecipitationMesh
+var _snow_far: PrecipitationMesh
+# the Environment's own fog, which the snow thickens when there is no Skydome to do it
+var _environment_fog_saved: bool = false
+var _environment_fog_enabled: bool = false
+var _environment_fog_density: float = 0.0
 ## How far the wind has carried the snow, summed up
 var _snow_drift: Vector3 = Vector3.ZERO
 var _current_snow_fraction: float = 0.0
@@ -479,6 +496,12 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
     _invalidate_precipitation_field_state_cache()
+    # the Environment gets the fog it had before the snow
+    var environment := _get_environment()
+    if _environment_fog_saved and environment != null:
+        environment.fog_enabled = _environment_fog_enabled
+        environment.fog_density = _environment_fog_density
+        _environment_fog_saved = false
     _clear_thunder_lock()
     WeatherServer.clear_weather_observer_sample(get_world_3d())
     WeatherServer.clear_weather_state(get_world_3d())
@@ -902,6 +925,7 @@ func _ensure_precipitation_field_nodes() -> void:
     _rain_mid = _ensure_precipitation_mesh(MID_FIELD_NAME, PrecipitationMesh.Kind.RAIN, PrecipitationMesh.Layer.MID, RAIN_STREAK_SHADER)
     _snow_near = _ensure_precipitation_mesh(SNOW_NEAR_FIELD_NAME, PrecipitationMesh.Kind.SNOW, PrecipitationMesh.Layer.NEAR, SNOW_SHADER)
     _snow_mid = _ensure_precipitation_mesh(SNOW_MID_FIELD_NAME, PrecipitationMesh.Kind.SNOW, PrecipitationMesh.Layer.MID, SNOW_SHADER)
+    _snow_far = _ensure_precipitation_mesh(SNOW_FAR_FIELD_NAME, PrecipitationMesh.Kind.SNOW, PrecipitationMesh.Layer.FAR, SNOW_SHADER)
     _sync_precipitation_materials()
 
 
@@ -924,7 +948,7 @@ func _ensure_precipitation_mesh(
 ## Every precipitation layer there is
 func _get_precipitation_meshes() -> Array[PrecipitationMesh]:
     var meshes: Array[PrecipitationMesh] = []
-    for mesh in [_rain_near, _rain_mid, _snow_near, _snow_mid]:
+    for mesh in [_rain_near, _rain_mid, _snow_near, _snow_mid, _snow_far]:
         if mesh != null:
             meshes.append(mesh)
     return meshes
@@ -1068,7 +1092,7 @@ func _update_precipitation_rendering() -> void:
     if snow_intensity > 0.0001:
         _update_snow_layers(camera, snow_intensity, global_intensity)
     else:
-        for mesh in [_snow_near, _snow_mid]:
+        for mesh in [_snow_near, _snow_mid, _snow_far]:
             if mesh != null:
                 mesh.clear()
 
@@ -1134,6 +1158,7 @@ func _update_rain_layer(
 
 func _update_snow_layers(camera: Camera3D, snow_intensity: float, global_intensity: float) -> void:
     _update_snow_layer(_snow_near, camera, snow_intensity, global_intensity, near_emission_extents, near_field_spacing, near_field_jitter, near_layer_speed_multiplier)
+    _update_snow_far(camera, snow_intensity)
     if not mid_layer_enabled:
         if _snow_mid != null:
             _snow_mid.clear()
@@ -1161,7 +1186,9 @@ func _update_snow_layer(
     var card_height: float = _get_precipitation_field_card_height(extents, layer_intensity, is_mid)
     var spacing: float = _get_precipitation_field_spacing(base_spacing, camera)
     var view_origin := camera.global_position
-    var center_y := _get_precipitation_field_center_y(view_origin.y, card_height)
+    # down to the ground under a standing eye: the rain's streaks reach it from higher up, the flakes
+    # have to fall all the way
+    var center_y := view_origin.y - SNOW_BELOW_EYE + card_height * 0.5
     var field_state: Dictionary = mesh.get_field_state(
         get_world_3d(),
         get_instance_id(),
@@ -1181,27 +1208,75 @@ func _update_snow_layer(
         mesh.clear()
         return
 
-    var box_extents := Vector3(extents.x, card_height * 0.5, extents.z)
+    _set_snow_look(mesh, snow_intensity, layer_intensity, Vector3(extents.x, card_height * 0.5, extents.z),
+        center_y - view_origin.y, 0.8 if is_mid else 1.6, 0.6 if is_mid else 1.0, spacing, speed_multiplier,
+        mid_snow_color if is_mid else near_snow_color, 0.0 if is_mid else 1.0)
+    mesh.fill(field_state, global_position, Basis.IDENTITY)
+
+
+## The far snow: a grid of its own about the camera, not the field's, thinner and larger flakes in
+## a box of SNOW_FAR_CELL * SNOW_FAR_CELLS metres, which a heavy snow fills into the distance
+func _update_snow_far(camera: Camera3D, snow_intensity: float) -> void:
+    if _snow_far == null:
+        return
+    var layer_intensity := _smooth_factor(snow_intensity, 0.05, 0.7)
+    if not snow_far_layer_enabled or layer_intensity <= 0.001:
+        _snow_far.clear()
+        return
+    var view_origin := camera.global_position
+    var half := SNOW_FAR_CELL * SNOW_FAR_CELLS * 0.5
+    var center_y := view_origin.y + half * 0.25
+    var cell_x := floori(view_origin.x / SNOW_FAR_CELL)
+    var cell_z := floori(view_origin.z / SNOW_FAR_CELL)
+    var positions := PackedVector3Array()
+    var custom_data := PackedColorArray()
+    for i in SNOW_FAR_CELLS:
+        for j in SNOW_FAR_CELLS:
+            var gx := cell_x + i - SNOW_FAR_CELLS / 2
+            var gz := cell_z + j - SNOW_FAR_CELLS / 2
+            positions.append(Vector3((float(gx) + 0.5) * SNOW_FAR_CELL, center_y, (float(gz) + 0.5) * SNOW_FAR_CELL))
+            var h := absi(hash(Vector2i(gx, gz)))
+            custom_data.append(Color(float(h % 997) / 997.0, 1.0, float(h % 991) / 991.0, float(h % 983) / 983.0))
+    _set_snow_look(_snow_far, snow_intensity, layer_intensity, Vector3(half, half * 0.4, half), center_y - view_origin.y,
+        2.2, 0.6, SNOW_FAR_CELL, 0.9, Color(mid_snow_color, mid_snow_color.a * 0.8), 0.0)
+    _snow_far.fill({"positions": positions, "custom_data": custom_data, "count": positions.size()}, global_position, Basis.IDENTITY)
+
+
+## The uniforms of a snow layer: its box (half size, centre above the camera), flakes (size and
+## count relative to the near layer's, spread over their cell), fall, drift, eddies and streaks
+func _set_snow_look(
+    mesh: PrecipitationMesh, snow_intensity: float, layer_intensity: float, box_extents: Vector3,
+    box_center_height: float, size_scale: float, count_scale: float, spread: float, speed_multiplier: float,
+    tint: Color, detail: float
+) -> void:
     # the drift wraps around in the box just as the flakes do, which keeps it small
     var wrapped_drift := Vector3(
         fposmod(_snow_drift.x, box_extents.x * 2.0),
         fposmod(_snow_drift.y, box_extents.y * 2.0),
         fposmod(_snow_drift.z, box_extents.z * 2.0)
     )
-    mesh.set_card(1.0, 1.0, extents, card_height)
-    mesh.set_shader_parameter(&"tint", mid_snow_color if is_mid else near_snow_color)
-    mesh.set_shader_parameter(&"flake_size", snow_flake_size * (0.8 if is_mid else 1.0))
+    var wind_direction := _get_wind_direction()
+    if wind_direction.length_squared() > 0.0001:
+        wind_direction = wind_direction.normalized()
+    var wind_speed := maxf(_get_wind_speed(), 0.0)
+    mesh.set_card(1.0, 1.0, box_extents, box_extents.y * 2.0)
+    mesh.set_shader_parameter(&"tint", tint)
+    mesh.set_shader_parameter(&"flake_size", snow_flake_size * size_scale)
     mesh.set_shader_parameter(&"fall_speed", snow_fall_speed * maxf(speed_multiplier, 0.1))
-    mesh.set_shader_parameter(&"box_center_height", center_y - view_origin.y)
+    mesh.set_shader_parameter(&"box_center_height", box_center_height)
     mesh.set_shader_parameter(&"box_extents", box_extents)
     mesh.set_shader_parameter(&"sway", snow_sway)
     mesh.set_shader_parameter(&"drift", wrapped_drift)
+    mesh.set_shader_parameter(&"flight", Vector3(wind_direction.x, 0.0, wind_direction.y) * wind_speed * snow_wind_drift)
+    # eddies grow with the gustiness and the wind: a still snowfall barely, a blizzard by metres
+    mesh.set_shader_parameter(&"turbulence", snow_turbulence * global_wind_turbulence * clampf(wind_speed / 6.0, 0.05, 2.0) * 0.8)
     mesh.set_shader_parameter(&"layer_alpha", layer_intensity)
+    mesh.set_shader_parameter(&"flake_detail", detail)
     # as many flakes as the snow is heavy: the layer's own intensity is full long before it
-    var flakes := lerpf(3.0, float(PrecipitationMesh.SNOW_FLAKES_PER_CARD), sqrt(snow_intensity)) * (0.6 if is_mid else 1.0) * snow_density
+    # a quarter of the most at snow_density 1, all of them at 4
+    var flakes := lerpf(4.0, float(PrecipitationMesh.SNOW_FLAKES_PER_CARD) * 0.25, sqrt(snow_intensity)) * count_scale * snow_density
     mesh.set_shader_parameter(&"flake_count", clampi(roundi(flakes), 1, PrecipitationMesh.SNOW_FLAKES_PER_CARD))
-    mesh.set_shader_parameter(&"cell_spread", spacing)
-    mesh.fill(field_state, global_position, Basis.IDENTITY)
+    mesh.set_shader_parameter(&"cell_spread", spread)
 
 
 func _advance_snow_drift(delta: float) -> void:
@@ -1395,9 +1470,36 @@ func _get_wind_speed() -> float:
     return WeatherServer.get_final_wind_speed(get_world_3d())
 
 
+## How much a heavy snow takes the view away (0 - 1)
+func get_snow_haze() -> float:
+    var snowfall := _current_global_precipitation * _current_snow_fraction
+    return clampf(pow(snowfall, 1.5) * 0.75 * snow_visibility_loss, 0.0, 1.0)
+
+
+## Without a Skydome the snow thickens the Environment's own fog; it gets its fog back as it clears
+func _apply_environment_snow_fog() -> void:
+    var environment := _get_environment()
+    if environment == null:
+        return
+    var haze := get_snow_haze()
+    if not _environment_fog_saved:
+        if haze <= 0.0001:
+            return
+        _environment_fog_saved = true
+        _environment_fog_enabled = environment.fog_enabled
+        _environment_fog_density = environment.fog_density
+    environment.fog_enabled = _environment_fog_enabled or haze > 0.0001
+    # 0.1 a metre at a full haze: nothing past some 30 m
+    environment.fog_density = _environment_fog_density + haze * 0.1
+    if haze <= 0.0001:
+        environment.fog_enabled = _environment_fog_enabled
+        _environment_fog_saved = false
+
+
 func _push_weather_state(force: bool = false) -> void:
     var skydome := _get_skydome()
     if skydome == null:
+        _apply_environment_snow_fog()
         return
 
     var state := _get_server_weather_state(force)
@@ -1421,7 +1523,8 @@ func _push_weather_state(force: bool = false) -> void:
     skydome.apply_wind_now()
     #skydome.cloud_overcast_intensity = current_cloud_overcast_intensity
     #skydome.cloud_shadow_intensity = current_cloud_shadow_intensity
-    skydome.fog_density = current_fog_intensity
+    # the storm's fog and the snow's haze together
+    skydome.fog_density = 1.0 - (1.0 - current_fog_intensity) * (1.0 - get_snow_haze())
     #skydome.local_emission_scale = local_emission_scale
     skydome.lightning_flash = _current_lightning_flash
     # storm clouds - only in a Skydome new enough to have them

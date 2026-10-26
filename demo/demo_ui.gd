@@ -34,6 +34,10 @@ func _ready() -> void:
         func(v: float) -> void: _weather.global_wind_speed = v)
     _add_slider(box, "Wind towards °", 0.0, 360.0, 1.0, rad_to_deg(_weather.global_wind_direction.angle()),
         func(v: float) -> void: _weather.global_wind_direction = Vector2.from_angle(deg_to_rad(v)))
+    _add_slider(box, "Gustiness", 0.0, 3.0, 0.01, _weather.global_wind_turbulence,
+        func(v: float) -> void: _weather.global_wind_turbulence = v)
+    _add_slider(box, "Snow density", 0.1, 4.0, 0.01, _weather.snow_density,
+        func(v: float) -> void: _weather.snow_density = v)
     _add_slider(box, "Time x", 1.0, 3600.0, 1.0, _weather.weather_time_scale,
         func(v: float) -> void: _weather.weather_time_scale = v, true)
     _add_slider(box, "Month", 1.0, 12.0, 1.0, _weather.date_month,
@@ -51,6 +55,10 @@ func _ready() -> void:
             _weather.snow_cover = cover
             _weather.wetness = 0.0)
         buttons.add_child(button)
+    var blizzard := Button.new()
+    blizzard.text = "Blizzard"
+    blizzard.pressed.connect(_on_blizzard)
+    buttons.add_child(blizzard)
 
     _readout = Label.new()
     box.add_child(_readout)
@@ -66,6 +74,17 @@ func _process(_delta: float) -> void:
         roundi(_weather.wetness * 100.0),
         seasons[_weather.season],
     ]
+
+
+## A heavy snow in a gusty gale; the sliders do not follow it
+func _on_blizzard() -> void:
+    _weather.precipitation_intensity = 1.0
+    _weather.snow_from_temperature = false
+    _weather.precipitation_snow = 1.0
+    _weather.set_air_temperature_celsius(-8.0)
+    _weather.global_wind_speed = 12.0
+    _weather.global_wind_turbulence = 2.0
+    _weather.snow_density = 2.5
 
 
 func _on_snow_from_temperature(pressed: bool) -> void:

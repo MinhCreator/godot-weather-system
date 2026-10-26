@@ -9,10 +9,10 @@ extends MultiMeshInstance3D
 ## are the kind's own.
 
 enum Kind { RAIN, SNOW }
-enum Layer { NEAR, MID }
+enum Layer { NEAR, MID, FAR }
 
 ## Flakes one snow instance draws (the shader shows as many of them as its flake_count)
-const SNOW_FLAKES_PER_CARD := 48
+const SNOW_FLAKES_PER_CARD := 320
 
 ## How often (at most) a layer takes a new field from WeatherServer outside the editor; fast moving
 ## shelters are culled exactly in the shader every frame in between (set_exclusions())
@@ -59,7 +59,7 @@ func setup(p_kind: Kind, p_layer: Layer, shader: Shader) -> PrecipitationMesh:
 ## The layer's key in WeatherServer's field cache, unique per kind and distance
 func get_layer_key() -> StringName:
     var kind_name := "rain" if kind == Kind.RAIN else "snow"
-    var layer_name := "near" if layer == Layer.NEAR else "mid"
+    var layer_name: String = ["near", "mid", "far"][layer]
     return StringName("%s_%s" % [kind_name, layer_name])
 
 

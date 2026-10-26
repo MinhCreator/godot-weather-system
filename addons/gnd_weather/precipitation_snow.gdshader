@@ -24,7 +24,14 @@ uniform float sway : hint_range(0.0, 2.0) = 0.25;
 // how far the wind has carried the snow, in metres (WeatherNode sums it up, so a gust does not
 // throw every flake elsewhere)
 uniform vec3 drift = vec3(0.0);
+// how fast the wind carries it now (m/s), which draws a flake out into a streak over streak_time
+uniform vec3 flight = vec3(0.0);
+uniform float streak_time : hint_range(0.0, 0.2) = 0.03;
+// how far the eddies of a gusty wind swirl the flakes about, in metres
+uniform float turbulence : hint_range(0.0, 5.0) = 0.0;
 uniform float layer_alpha : hint_range(0.0, 1.0) = 1.0;
+// how much of a flake's shape shows: 1 the near layer's fluffy clumps of crystals, 0 a soft speck
+uniform float flake_detail : hint_range(0.0, 1.0) = 0.0;
 uniform float roughness : hint_range(0.0, 1.0) = 0.9;
 
 // Boxes (world-to-box transforms and half sizes) where the snow is discarded; set by PrecipitationMesh.
@@ -35,6 +42,7 @@ uniform vec3 exclusion_half_sizes[MAX_EXCLUSIONS];
 
 varying vec3 world_position;
 varying float flake_alpha;
+varying float flake_seed;
 
 float hash11(float p) {
 	return fract(sin(p * 12.9898) * 43758.5453);
@@ -50,6 +58,7 @@ void vertex() {
 		VERTEX = vec3(0.0);
 	} else {
 		float seed = custom.a * 31.7 + flake * 0.618034;
+		flake_seed = fract(seed);
 		float variation = hash11(seed + custom.b);
 		float detail = hash11(seed * 1.7 + 3.1);
 		vec3 scatter = vec3(hash11(seed * 2.3 + 0.7) - 0.5, hash11(seed * 3.1 + 1.9), hash11(seed * 4.7 + 2.3) - 0.5);
@@ -64,14 +73,21 @@ void vertex() {
 		float sway_phase = TIME * mix(0.6, 1.4, detail) + detail * 6.2832;
 		position.x += sin(sway_phase) * sway * mix(0.5, 1.0, variation);
 		position.z += cos(sway_phase * 0.83 + variation * 3.1) * sway * mix(0.5, 1.0, detail);
+		// the eddies: each flake whirled round a loop of its own, the faster the gustier
+		float eddy = TIME * mix(1.1, 2.9, variation) + seed * 6.2832;
+		position += turbulence * mix(0.4, 1.0, detail) * vec3(sin(eddy), 0.45 * sin(eddy * 1.37 + 1.7), cos(eddy * 0.91 + 0.6));
 		vec3 relative = mod(position - box_center + half_size, half_size * 2.0) - half_size;
 		vec3 center = box_center + relative;
 		world_position = center;
 
-		// faced to the camera, the size its own
+		// faced to the camera, the size its own, drawn out along the way it flies
 		vec3 view_center = (VIEW_MATRIX * vec4(center, 1.0)).xyz;
 		float size = flake_size * mix(0.6, 1.4, detail);
-		VERTEX = view_center + vec3(VERTEX.xy * size, 0.0);
+		vec2 velocity = (VIEW_MATRIX * vec4(flight + vec3(0.0, -speed, 0.0), 0.0)).xy;
+		float streak = length(velocity) * streak_time;
+		vec2 along = streak > 0.0001 ? velocity / length(velocity) : vec2(0.0, 1.0);
+		vec2 across = vec2(-along.y, along.x);
+		VERTEX = view_center + vec3(across * VERTEX.x * size + along * VERTEX.y * (size + streak), 0.0);
 		NORMAL = vec3(0.0, 0.0, 1.0);
 
 		// faded out towards the sides of the box, where they wrap around, and right in front of the eye,
@@ -92,9 +108,25 @@ void fragment() {
 			discard;
 		}
 	}
-	float radius = length(UV - 0.5) * 2.0;
+	vec2 q = (UV - 0.5) * 2.0;
+	float radius = length(q);
 	float disc = 1.0 - smoothstep(0.35, 1.0, radius);
-	float alpha = disc * tint.a * layer_alpha * flake_alpha;
+	float shape = disc;
+	if (flake_detail > 0.001) {
+		// a flake up close: a clump of crystals stuck together, each a soft lump, catching a glint
+		// along its six arms
+		float clump = 0.0;
+		for (int k = 0; k < 5; k++) {
+			float h = flake_seed * 17.3 + float(k) * 3.17;
+			vec2 lump = vec2(fract(sin(h) * 4375.85), fract(sin(h * 1.7) * 2317.13)) - 0.5;
+			float lump_radius = mix(0.22, 0.48, fract(sin(h * 2.3) * 9131.7));
+			clump = max(clump, 1.0 - smoothstep(lump_radius * 0.45, lump_radius, length(q - lump * 0.9)));
+		}
+		float angle = atan(q.y, q.x) + flake_seed * 6.2832;
+		float arms = pow(abs(cos(angle * 3.0)), 12.0) * (1.0 - smoothstep(0.05, 0.85, radius));
+		shape = mix(disc, max(clump * 0.85, arms), flake_detail);
+	}
+	float alpha = shape * tint.a * layer_alpha * flake_alpha;
 	if (alpha < 0.003) {
 		discard;
 	}
