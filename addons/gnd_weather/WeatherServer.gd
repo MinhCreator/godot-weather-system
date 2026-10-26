@@ -405,6 +405,44 @@ static func get_weather_state(world_3d: World3D) -> Dictionary:
     }
 
 
+## The seasons, in the order of libreloaded's SimulationServer.Season
+enum Season { WINTER, SPRING, SUMMER, AUTUMN }
+## Between the tropics the sun is high all the year round: no winter there
+const TROPIC_LATITUDE := 23.44
+
+
+## The season of a day (year, month 1 - 12, day of the month) at a latitude (degrees, south
+## negative), as the Earth has it: by the sun's ecliptic longitude - spring from the March equinox,
+## summer from the June solstice and so on - turned half a year round in the southern hemisphere,
+## and always summer between the tropics
+static func get_season(latitude: float, year: int, month: int, day: int) -> Season:
+    if absf(latitude) < TROPIC_LATITUDE:
+        return Season.SUMMER
+    var longitude := get_solar_ecliptic_longitude(year, month, day)
+    if latitude < 0.0:
+        longitude = fposmod(longitude + 180.0, 360.0)
+    if longitude < 90.0:
+        return Season.SPRING
+    if longitude < 180.0:
+        return Season.SUMMER
+    if longitude < 270.0:
+        return Season.AUTUMN
+    return Season.WINTER
+
+
+## The sun's apparent ecliptic longitude in degrees (0 at the March equinox) at noon UTC of a
+## Gregorian date, within a few hundredths of a degree (Meeus, the low precision formula)
+static func get_solar_ecliptic_longitude(year: int, month: int, day: int) -> float:
+    var a := (14 - month) / 12
+    var y := year + 4800 - a
+    var m := month + 12 * a - 3
+    var julian_day := day + (153 * m + 2) / 5 + 365 * y + y / 4 - y / 100 + y / 400 - 32045
+    var n := float(julian_day) - 2451545.0
+    var mean_longitude := 280.460 + 0.9856474 * n
+    var mean_anomaly := deg_to_rad(357.528 + 0.9856003 * n)
+    return fposmod(mean_longitude + 1.915 * sin(mean_anomaly) + 0.020 * sin(2.0 * mean_anomaly), 360.0)
+
+
 static func ensure_wind_project_settings() -> void:
     var dirty := false
 

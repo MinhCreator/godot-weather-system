@@ -9,6 +9,8 @@ signal precipitation_strength_changed(strength: float, snow: float)
 ## The same where the camera is, less under a shelter (PrecipitationVolume)
 signal precipitation_local_strength_changed(strength: float, snow: float)
 signal wind_changed(speed: float, direction: Vector2)
+## The date or the latitude reached another season
+signal season_changed(season: WeatherServer.Season)
 
 const RAIN_STREAK_SHADER := preload("./precipitation_rain.gdshader")
 const SNOW_SHADER := preload("./precipitation_snow.gdshader")
@@ -235,6 +237,31 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
 ## Flakes to a cell of the field, relative to the default
 @export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
 
+@export_group("Season")
+## Where the weather is, in degrees (south negative), and the date: they make the season
+@export_range(-90.0, 90.0, 0.01, "suffix:°") var latitude: float = 50.0:
+    set(value):
+        latitude = clampf(value, -90.0, 90.0)
+        _update_season()
+@export_range(1, 9999) var date_year: int = 2026:
+    set(value):
+        date_year = value
+        _update_season()
+@export_range(1, 12) var date_month: int = 6:
+    set(value):
+        date_month = clampi(value, 1, 12)
+        _update_season()
+@export_range(1, 31) var date_day: int = 21:
+    set(value):
+        date_day = clampi(value, 1, 31)
+        _update_season()
+## The season of the date at the latitude (WeatherServer.get_season()), read only
+@export var season: WeatherServer.Season:
+    get:
+        return _season
+    set(value):
+        pass
+
 @export_group("Ground")
 ## World seconds a second of the weather on the ground takes (the game's time scale): how fast the
 ## snow settles and melts and the ground wets and dries
@@ -382,6 +409,8 @@ var _snow_mid: PrecipitationMesh
 var _snow_drift: Vector3 = Vector3.ZERO
 var _current_snow_fraction: float = 0.0
 var _syncing_ground: bool = false
+var _season: WeatherServer.Season = WeatherServer.Season.SUMMER
+var _setting_date: bool = false
 var _last_emitted_snow: float = -1.0
 var _last_emitted_local_snow: float = -1.0
 var _near_precipitation_debug_material: StandardMaterial3D
@@ -481,6 +510,29 @@ func set_precipitation_snow(value: float) -> void:
     precipitation_snow = value
 
 
+func set_date(year: int, month: int, day: int) -> void:
+    _setting_date = true
+    date_year = year
+    date_month = month
+    date_day = day
+    _setting_date = false
+    _update_season()
+
+
+func get_season() -> WeatherServer.Season:
+    return season
+
+
+func _update_season() -> void:
+    if _setting_date:
+        return
+    var next := WeatherServer.get_season(latitude, date_year, date_month, date_day)
+    if next == _season:
+        return
+    _season = next
+    season_changed.emit(_season)
+
+
 ## In temperature_unit
 func set_air_temperature(value: float) -> void:
     air_temperature = value
@@ -514,6 +566,11 @@ func _from_celsius(value: float) -> float:
 
 
 func _validate_property(property: Dictionary) -> void:
+    if property["name"] == "season":
+        property["usage"] |= PROPERTY_USAGE_READ_ONLY
+        # worked out, not stored
+        property["usage"] &= ~PROPERTY_USAGE_STORAGE
+        return
     # the temperatures' ranges and suffix follow temperature_unit
     var ranges := {&"air_temperature": Vector2(-50.0, 50.0), &"snow_temperature_max": Vector2(-10.0, 10.0),
         &"rain_temperature_min": Vector2(-10.0, 10.0)}
