@@ -786,7 +786,9 @@ static func get_precipitation_render_field_state(
             positions[active_count] = instance_position
             custom_data[active_count] = Color(
                 _get_precipitation_field_phase(grid_x, grid_z),
-                _get_precipitation_field_instance_alpha(intensity) * _normalize_precipitation_field_feather_mask(feather_mask),
+                # the share of the precipitation that reaches the cell, not how heavy it is: the
+                # layers' look follows that already, and a light snow came out a tenth as bright
+                _get_precipitation_field_instance_alpha(intensity / maxf(clamped_strength, 0.0001)) * _normalize_precipitation_field_feather_mask(feather_mask),
                 _get_precipitation_field_variation(grid_x, grid_z),
                 _hash_to_unit_float(grid_x, grid_z, 313)
             )

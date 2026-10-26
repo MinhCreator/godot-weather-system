@@ -11,6 +11,9 @@ extends MultiMeshInstance3D
 enum Kind { RAIN, SNOW }
 enum Layer { NEAR, MID }
 
+## Flakes one snow instance draws (the shader shows as many of them as its flake_count)
+const SNOW_FLAKES_PER_CARD := 48
+
 ## How often (at most) a layer takes a new field from WeatherServer outside the editor; fast moving
 ## shelters are culled exactly in the shader every frame in between (set_exclusions())
 const FIELD_REFRESH_INTERVAL_MSEC := 250
@@ -36,11 +39,17 @@ func setup(p_kind: Kind, p_layer: Layer, shader: Shader) -> PrecipitationMesh:
     new_multimesh.instance_count = 0
     new_multimesh.visible_instance_count = 0
 
-    var card := QuadMesh.new()
-    card.size = Vector2(0.01, 3.5)
     var material := ShaderMaterial.new()
     material.shader = shader
-    card.material = material
+    var card: Mesh
+    if kind == Kind.SNOW:
+        card = _make_flakes_mesh(SNOW_FLAKES_PER_CARD)
+        card.surface_set_material(0, material)
+    else:
+        var quad := QuadMesh.new()
+        quad.size = Vector2(0.01, 3.5)
+        quad.material = material
+        card = quad
 
     new_multimesh.mesh = card
     multimesh = new_multimesh
@@ -58,17 +67,19 @@ func is_mid() -> bool:
     return layer == Layer.MID
 
 
-func get_card() -> QuadMesh:
+func get_card() -> Mesh:
     if multimesh == null:
         return null
-    return multimesh.mesh as QuadMesh
+    return multimesh.mesh
 
 
 func get_material() -> ShaderMaterial:
     var card := get_card()
-    if card == null:
-        return null
-    return card.material as ShaderMaterial
+    if card is PrimitiveMesh:
+        return (card as PrimitiveMesh).material as ShaderMaterial
+    if card != null and card.get_surface_count() > 0:
+        return card.surface_get_material(0) as ShaderMaterial
+    return null
 
 
 func set_shader_parameter(parameter: StringName, value: Variant) -> void:
@@ -157,47 +168,32 @@ func get_field_state(
     return field_state
 
 
-## Puts instances on the cells of field_state, relative to origin (the owner's position), turned by
-## card_basis and scaled by 0.85 - 1.15 by their variation. per_cell instances to a cell (the snow's
-## flakes) are spread over cell_spread metres of it, each a phase of the fall and a detail of its own.
-func fill(field_state: Dictionary, origin: Vector3, card_basis: Basis, per_cell: int = 1, cell_spread: float = 0.0) -> void:
+## Puts an instance on every cell of field_state, relative to origin (the owner's position), turned
+## by card_basis and scaled by 0.85 - 1.15 by its variation
+func fill(field_state: Dictionary, origin: Vector3, card_basis: Basis) -> void:
     if multimesh == null:
         return
     var positions: PackedVector3Array = field_state.get("positions", PackedVector3Array())
     var custom_data: PackedColorArray = field_state.get("custom_data", PackedColorArray())
     var visible_count: int = int(field_state.get("count", 0))
-    per_cell = maxi(per_cell, 1)
     if visible_count <= 0:
         multimesh.visible_instance_count = 0
         return
-    if multimesh.instance_count != positions.size() * per_cell:
-        multimesh.instance_count = positions.size() * per_cell
+    if multimesh.instance_count != positions.size():
+        multimesh.instance_count = positions.size()
 
-    var write_index := 0
     for index in range(visible_count):
-        var cell_custom: Color = custom_data[index]
-        var instance_basis: Basis = card_basis.scaled(Vector3.ONE * lerpf(0.85, 1.15, cell_custom.b))
-        for k in range(per_cell):
-            var instance_custom := cell_custom
-            var instance_position := positions[index] - origin
-            if per_cell > 1:
-                var seed := cell_custom.a * 31.7 + float(k) * 0.618034
-                instance_custom.r = fposmod(cell_custom.r + float(k) / float(per_cell), 1.0)
-                instance_custom.b = fposmod(cell_custom.b + seed * 0.37, 1.0)
-                instance_custom.a = fposmod(seed, 1.0)
-                instance_position += Vector3(
-                    fposmod(seed * 1.31, 1.0) - 0.5, 0.0, fposmod(seed * 2.17, 1.0) - 0.5
-                ) * cell_spread
-            multimesh.set_instance_transform(write_index, Transform3D(instance_basis, instance_position))
-            multimesh.set_instance_custom_data(write_index, instance_custom)
-            write_index += 1
-    multimesh.visible_instance_count = write_index
+        var instance_custom: Color = custom_data[index]
+        var instance_basis: Basis = card_basis.scaled(Vector3.ONE * lerpf(0.85, 1.15, instance_custom.b))
+        multimesh.set_instance_transform(index, Transform3D(instance_basis, positions[index] - origin))
+        multimesh.set_instance_custom_data(index, instance_custom)
+    multimesh.visible_instance_count = visible_count
 
 
 ## The card's size and the box it is drawn in: the extents, and the card's height or, for a card
 ## that moves itself (the snow's flakes), the height it moves over
 func set_card(width: float, height: float, extents: Vector3, drawn_height: float = -1.0) -> void:
-    var card := get_card()
+    var card := get_card() as QuadMesh
     if card != null:
         card.size = Vector2(width, height)
     var local_height: float = maxf((height if drawn_height < 0.0 else drawn_height) + 6.0, 8.0)
@@ -215,6 +211,32 @@ func set_exclusions(count: int, inverse_transforms: Array[Projection], half_size
     set_shader_parameter(&"exclusion_inverse_transforms", inverse_transforms)
     set_shader_parameter(&"exclusion_half_sizes", half_sizes)
     _pushed_exclusion_count = count
+
+
+## count unit quads in one mesh, each with its index in UV2.x: one instance of it draws that many
+## snowflakes, which the shader scatters about the instance's cell
+static func _make_flakes_mesh(count: int) -> ArrayMesh:
+    var vertices := PackedVector3Array()
+    var uvs := PackedVector2Array()
+    var uv2s := PackedVector2Array()
+    var indices := PackedInt32Array()
+    var corners := [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]
+    for flake in count:
+        var base := vertices.size()
+        for corner: Vector2 in corners:
+            vertices.append(Vector3(corner.x, corner.y, 0.0))
+            uvs.append(corner + Vector2(0.5, 0.5))
+            uv2s.append(Vector2(float(flake), 0.0))
+        indices.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+    var arrays := []
+    arrays.resize(Mesh.ARRAY_MAX)
+    arrays[Mesh.ARRAY_VERTEX] = vertices
+    arrays[Mesh.ARRAY_TEX_UV] = uvs
+    arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+    arrays[Mesh.ARRAY_INDEX] = indices
+    var mesh := ArrayMesh.new()
+    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    return mesh
 
 
 ## Draws the cards flat in a tint instead (the editor's "Precipitation Meshes"), or normally again

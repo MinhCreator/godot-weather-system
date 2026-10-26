@@ -209,7 +209,7 @@ const MAX_PRECIPITATION_EXCLUSION_VOLUMES := 4
         mid_snow_color = value
         _refresh_editor_preview()
 ## A flake's size, in metres (the mid layer's are smaller)
-@export_range(0.002, 0.08, 0.001, "suffix:m") var snow_flake_size: float = 0.014
+@export_range(0.002, 0.08, 0.001, "suffix:m") var snow_flake_size: float = 0.022
 @export_range(0.1, 5.0, 0.01, "suffix:m/s") var snow_fall_speed: float = 1.0
 ## How far the flakes sway to the sides
 @export_range(0.0, 1.5, 0.01, "suffix:m") var snow_sway: float = 0.25
@@ -1023,8 +1023,11 @@ func _update_snow_layer(
     mesh.set_shader_parameter(&"sway", snow_sway)
     mesh.set_shader_parameter(&"drift", wrapped_drift)
     mesh.set_shader_parameter(&"layer_alpha", layer_intensity)
-    var per_cell := roundi(lerpf(2.0, 6.0, layer_intensity) * (1.0 if is_mid else 1.6) * snow_density)
-    mesh.fill(field_state, global_position, Basis.IDENTITY, per_cell, spacing)
+    # as many flakes as the snow is heavy: the layer's own intensity is full long before it
+    var flakes := lerpf(3.0, float(PrecipitationMesh.SNOW_FLAKES_PER_CARD), sqrt(snow_intensity)) * (0.6 if is_mid else 1.0) * snow_density
+    mesh.set_shader_parameter(&"flake_count", clampi(roundi(flakes), 1, PrecipitationMesh.SNOW_FLAKES_PER_CARD))
+    mesh.set_shader_parameter(&"cell_spread", spacing)
+    mesh.fill(field_state, global_position, Basis.IDENTITY)
 
 
 func _advance_snow_drift(delta: float) -> void:
