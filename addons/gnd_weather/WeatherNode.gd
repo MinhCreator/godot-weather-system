@@ -232,8 +232,8 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
 @export_range(0.1, 5.0, 0.01, "suffix:m/s") var snow_fall_speed: float = 1.0
 ## How far the flakes sway to the sides
 @export_range(0.0, 1.5, 0.01, "suffix:m") var snow_sway: float = 0.25
-## How much of the wind's speed the snow drifts at
-@export_range(0.0, 2.0, 0.01) var snow_wind_drift: float = 1.0
+## How much of the wind's speed the snow drifts at (near the ground, out of the full wind aloft)
+@export_range(0.0, 2.0, 0.01) var snow_wind_drift: float = 0.6
 ## Flakes to a cell of the field, relative to the default
 @export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
 
