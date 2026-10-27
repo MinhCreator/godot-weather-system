@@ -39,6 +39,11 @@ const SHELTER_COUNT_GLOBAL := &"gnd_shelter_count"
 const SHELTER_GLOBALS: Array[StringName] = [&"gnd_shelter_0", &"gnd_shelter_1", &"gnd_shelter_2", &"gnd_shelter_3"]
 const MAX_GROUND_SHELTERS := 4
 const SHELTER_MAP_GLOBAL := &"gnd_shelter_map"
+## The ground's globals are named with this prefix instead of gnd_, for a project whose materials
+## read the ground's state under names of its own (e.g. "reloaded_": reloaded_snow_depth, ...); the
+## wind's keep theirs
+const GROUND_GLOBALS_PREFIX_SETTING := "gnd_weather/ground_globals_prefix"
+const DEFAULT_GLOBALS_PREFIX := "gnd_"
 ## The shader globals the weather adds where a project does not have them
 const GROUND_GLOBAL_DEFAULTS := {
     &"gnd_snow_cover": 0.0,
@@ -562,16 +567,16 @@ static func _advance_snow_drift(state: Dictionary, hours: float, depth: float, f
 
 static func _apply_ground_globals(state: Dictionary) -> void:
     _ensure_ground_globals()
-    RenderingServer.global_shader_parameter_set(SNOW_COVER_GLOBAL, float(state.get("snow_cover", 0.0)))
-    RenderingServer.global_shader_parameter_set(SNOW_DEPTH_GLOBAL, float(state.get("snow_depth", 0.0)))
-    RenderingServer.global_shader_parameter_set(SNOW_DRIFT_GLOBAL, float(state.get("snow_drift", 0.0)))
-    RenderingServer.global_shader_parameter_set(SNOW_DRIFT_ANGLE_GLOBAL, float(state.get("snow_drift_angle", 0.0)))
-    RenderingServer.global_shader_parameter_set(SNOW_WETNESS_GLOBAL, float(state.get("snow_wetness", 0.0)))
-    RenderingServer.global_shader_parameter_set(WETNESS_GLOBAL, float(state.get("wetness", 0.0)))
-    RenderingServer.global_shader_parameter_set(PUDDLES_GLOBAL, float(state.get("puddles", 0.0)))
-    RenderingServer.global_shader_parameter_set(AIR_TEMPERATURE_GLOBAL, float(state.get("air_temperature", 10.0)))
+    RenderingServer.global_shader_parameter_set(_ground_global_names[SNOW_COVER_GLOBAL], float(state.get("snow_cover", 0.0)))
+    RenderingServer.global_shader_parameter_set(_ground_global_names[SNOW_DEPTH_GLOBAL], float(state.get("snow_depth", 0.0)))
+    RenderingServer.global_shader_parameter_set(_ground_global_names[SNOW_DRIFT_GLOBAL], float(state.get("snow_drift", 0.0)))
+    RenderingServer.global_shader_parameter_set(_ground_global_names[SNOW_DRIFT_ANGLE_GLOBAL], float(state.get("snow_drift_angle", 0.0)))
+    RenderingServer.global_shader_parameter_set(_ground_global_names[SNOW_WETNESS_GLOBAL], float(state.get("snow_wetness", 0.0)))
+    RenderingServer.global_shader_parameter_set(_ground_global_names[WETNESS_GLOBAL], float(state.get("wetness", 0.0)))
+    RenderingServer.global_shader_parameter_set(_ground_global_names[PUDDLES_GLOBAL], float(state.get("puddles", 0.0)))
+    RenderingServer.global_shader_parameter_set(_ground_global_names[AIR_TEMPERATURE_GLOBAL], float(state.get("air_temperature", 10.0)))
     var rain := clampf(float(state.get("global_precipitation", 0.0)), 0.0, 1.0) * (1.0 - clampf(float(state.get("snow_fraction", 0.0)), 0.0, 1.0))
-    RenderingServer.global_shader_parameter_set(RAIN_GLOBAL, rain)
+    RenderingServer.global_shader_parameter_set(_ground_global_names[RAIN_GLOBAL], rain)
 
 
 ## The shelters over the ground for the materials (weather_surface.gdshaderinc), and the ground under
@@ -585,9 +590,22 @@ static func set_ground_shelters(volumes: Array, shelter_map: Texture2D) -> void:
             var volume := volumes[index] as PrecipitationVolume
             var half := volume.get_half_size().max(Vector3(0.01, 0.01, 0.01))
             to_box = Projection(Transform3D(Basis.from_scale(Vector3.ONE / half), Vector3.ZERO) * volume.global_transform.affine_inverse())
-        RenderingServer.global_shader_parameter_set(SHELTER_GLOBALS[index], to_box)
-    RenderingServer.global_shader_parameter_set(SHELTER_COUNT_GLOBAL, float(count))
-    RenderingServer.global_shader_parameter_set(SHELTER_MAP_GLOBAL, shelter_map)
+        RenderingServer.global_shader_parameter_set(_ground_global_names[SHELTER_GLOBALS[index]], to_box)
+    RenderingServer.global_shader_parameter_set(_ground_global_names[SHELTER_COUNT_GLOBAL], float(count))
+    RenderingServer.global_shader_parameter_set(_ground_global_names[SHELTER_MAP_GLOBAL], shelter_map)
+
+
+## The ground's globals by their gnd_ names (GROUND_GLOBAL_DEFAULTS' keys), as the project names
+## them: with GROUND_GLOBALS_PREFIX_SETTING's prefix, the wind's as they are
+static func get_ground_global_names() -> Dictionary:
+    var prefix := String(ProjectSettings.get_setting(GROUND_GLOBALS_PREFIX_SETTING, DEFAULT_GLOBALS_PREFIX))
+    var names := {}
+    for default_name: StringName in GROUND_GLOBAL_DEFAULTS:
+        var name := String(default_name)
+        if not name.begins_with("gnd_wind_"):
+            name = prefix + name.trim_prefix(DEFAULT_GLOBALS_PREFIX)
+        names[default_name] = StringName(name)
+    return names
 
 
 ## The project setting's type and the RenderingServer's for a global's default value
@@ -603,6 +621,8 @@ static func _get_global_types(value: Variant) -> Array:
 
 
 static var _ground_globals_ready := false
+# the ground's globals by their gnd_ names, as the project names them (GROUND_GLOBALS_PREFIX_SETTING)
+static var _ground_global_names := {}
 
 
 ## The ground's shader globals, where the project does not have them (an exported game whose
@@ -610,10 +630,12 @@ static var _ground_globals_ready := false
 static func _ensure_ground_globals() -> void:
     if _ground_globals_ready:
         return
+    _ground_global_names = get_ground_global_names()
     # by the project settings: asking the RenderingServer for its globals stalls it, and it says so
-    for global_name: StringName in GROUND_GLOBAL_DEFAULTS:
+    for default_name: StringName in GROUND_GLOBAL_DEFAULTS:
+        var global_name: StringName = _ground_global_names[default_name]
         if not ProjectSettings.has_setting("shader_globals/" + String(global_name)):
-            var value: Variant = GROUND_GLOBAL_DEFAULTS[global_name]
+            var value: Variant = GROUND_GLOBAL_DEFAULTS[default_name]
             RenderingServer.global_shader_parameter_add(global_name, _get_global_types(value)[1], value)
     _ground_globals_ready = true
 
@@ -728,10 +750,11 @@ static func ensure_wind_project_settings() -> void:
         })
         dirty = true
 
-    for global_name: StringName in GROUND_GLOBAL_DEFAULTS:
-        var setting := "shader_globals/" + String(global_name)
+    var ground_global_names := get_ground_global_names()
+    for default_name: StringName in GROUND_GLOBAL_DEFAULTS:
+        var setting := "shader_globals/" + String(ground_global_names[default_name])
         if not ProjectSettings.has_setting(setting):
-            var value: Variant = GROUND_GLOBAL_DEFAULTS[global_name]
+            var value: Variant = GROUND_GLOBAL_DEFAULTS[default_name]
             ProjectSettings.set_setting(setting, {"type": _get_global_types(value)[0], "value": "" if value == null else value})
             dirty = true
 

@@ -119,7 +119,9 @@ The ground's state is in the shader globals `gnd_snow_depth` (m), `gnd_snow_cove
 `gnd_snow_drift_angle` (the way the wind drifted it, x towards
 z, radians) and `gnd_air_temperature` (°C), for shaders of your own, and in
 `WeatherServer.get_weather_state()`. `WeatherServer.set_ground_state(world, {"snow_depth": ...,
-"snow_drift": ..., "wetness": ..., "standing_water": ...})` sets it, as the node's properties do.
+"snow_drift": ..., "wetness": ..., "standing_water": ...})` sets it, as the node's properties do. A project whose materials read the ground's state under names of
+its own sets `gnd_weather/ground_globals_prefix` (e.g. `reloaded_`: `reloaded_snow_depth`, ...); the
+wind's globals keep theirs.
 
 ## Puddles
 
