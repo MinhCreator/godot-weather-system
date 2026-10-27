@@ -3,12 +3,16 @@
 // vehicles), which the weather does not touch by itself:
 //
 //   #include "res://addons/gnd_weather/weather_surface.gdshaderinc"
-//   ...
+//   varying vec3 world_position;
+//   void vertex() {
+//       // not INV_VIEW_MATRIX * VERTEX in fragment(): a double precision build keeps the view's
+//       // origin there its own way, kilometres off far from the world's origin
+//       world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+//   }
 //   void fragment() {
 //       vec3 albedo = ...;
 //       float roughness = ...;
-//       vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-//       vec3 world_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+//       vec3 world_normal = mat3(INV_VIEW_MATRIX) * NORMAL;
 //       gnd_weather_surface(albedo, roughness, world_normal, world_position);
 //       ALBEDO = albedo;
 //       ROUGHNESS = roughness;

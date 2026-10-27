@@ -18,6 +18,10 @@ uniform float fall_speed : hint_range(0.05, 10.0) = 1.0;
 // The flakes wrap around in a box about the camera (box_center above it, box_extents its half
 // size), fading out towards its sides, so they fill it whichever way the wind blows them
 uniform float box_center_height = 0.0;
+// the camera's place in the world, from the WeatherNode: a double precision build keeps the view's
+// origin in INV_VIEW_MATRIX its own way (negated, for its emulated doubles), and the box about it
+// landed kilometres from the camera far from the world's origin
+uniform vec3 camera_position = vec3(0.0);
 uniform vec3 box_extents = vec3(4.6, 6.0, 4.6);
 // how far to the sides it sways, in metres
 uniform float sway : hint_range(0.0, 2.0) = 0.25;
@@ -66,8 +70,7 @@ void vertex() {
 		vec3 scatter = vec3(hash11(seed * 2.3 + 0.7) - 0.5, hash11(seed * 3.1 + 1.9), hash11(seed * 4.7 + 2.3) - 0.5);
 		float speed = fall_speed * mix(0.7, 1.3, variation);
 		vec3 cell = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-		vec3 camera = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-		vec3 box_center = camera + vec3(0.0, box_center_height, 0.0);
+		vec3 box_center = camera_position + vec3(0.0, box_center_height, 0.0);
 		vec3 half_size = max(box_extents, vec3(0.1));
 
 		// each flake takes the wind its own way, a light one more than a heavy one: all alike, the
@@ -89,7 +92,7 @@ void vertex() {
 		world_position = center;
 
 		// faced to the camera, the size its own, drawn out along the way it flies
-		vec3 view_center = (VIEW_MATRIX * vec4(center, 1.0)).xyz;
+		vec3 view_center = mat3(VIEW_MATRIX) * (center - camera_position);
 		float size = flake_size * mix(0.6, 1.4, detail);
 		flake_velocity = flight + vec3(0.0, -speed, 0.0);
 		vec2 velocity = (VIEW_MATRIX * vec4(flake_velocity, 0.0)).xy;

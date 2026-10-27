@@ -51,11 +51,18 @@ the wet includes `weather_surface.gdshaderinc`:
 shader_type spatial;
 #include "res://addons/gnd_weather/weather_surface.gdshaderinc"
 
+varying vec3 world_position;
+
+void vertex() {
+	// not INV_VIEW_MATRIX * VERTEX in fragment(): a double precision build keeps the view's origin
+	// there its own way, kilometres off far from the world's origin
+	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
 void fragment() {
 	vec3 albedo = texture(albedo_texture, UV).rgb;
 	float roughness = 0.8;
-	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	vec3 world_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 world_normal = mat3(INV_VIEW_MATRIX) * NORMAL;
 	// the snow lying on what faces up (dusting, then patches, then a full cover), the wet darker
 	// and glossier, the water standing in the hollows a mirror
 	gnd_weather_surface(albedo, roughness, world_normal, world_position);

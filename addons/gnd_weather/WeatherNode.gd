@@ -1311,6 +1311,9 @@ func _update_rain_layer(
 
 
 func _update_snow_layers(camera: Camera3D, snow_intensity: float, global_intensity: float) -> void:
+    for mesh in [_snow_near, _snow_mid, _snow_far]:
+        if mesh != null:
+            mesh.set_shader_parameter(&"camera_position", camera.global_position)
     _update_snow_layer(_snow_near, camera, snow_intensity, global_intensity, near_emission_extents, near_field_spacing, near_field_jitter, near_layer_speed_multiplier)
     _update_snow_far(camera, snow_intensity)
     if not mid_layer_enabled:

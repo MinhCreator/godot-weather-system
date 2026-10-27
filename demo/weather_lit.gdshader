@@ -16,6 +16,10 @@ uniform float puddling : hint_range(0.0, 1.0) = 0.5;
 // how far the surface sinks in its hollows, in metres, for the water to gather in (the ground)
 uniform float relief : hint_range(0.0, 1.0) = 0.0;
 
+// where it is in the world, for the weather (not INV_VIEW_MATRIX * VERTEX in fragment(), which a
+// double precision build gets kilometres wrong far from the world's origin)
+varying vec3 weather_position;
+
 // the snow heaped up on what faces up (on a dense mesh: the ground)
 void vertex() {
 	vec3 world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -34,11 +38,12 @@ void vertex() {
 	if (snow_heaps) {
 		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, gnd_weather_snow_depth(world_normal, world_position), 0.0);
 	}
+	weather_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 world_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	vec3 world_position = weather_position;
+	vec3 world_normal = mat3(INV_VIEW_MATRIX) * NORMAL;
 	if (snow_heaps) {
 		// lit by the heaps' slopes
 		vec3 snow_normal = gnd_weather_snow_normal(world_normal, world_position - vec3(0.0, gnd_weather_snow_depth(world_normal, world_position), 0.0));
