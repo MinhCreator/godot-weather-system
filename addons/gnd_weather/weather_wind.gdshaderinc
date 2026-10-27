@@ -5,49 +5,49 @@
 // wind - the wind on the ground plane (x, z) in metres a second; strength - how far a full gust
 // shoves, in metres (WeatherNode: the wind's turbulence times its speed); returns the shove
 
-float gnd_wind_hash(vec2 p) {
-	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-	p3 += dot(p3, p3.yzx + 33.33);
-	return fract((p3.x + p3.y) * p3.z);
+float gnd_wind_hash(vec2 gw_p) {
+	vec3 gw_p3 = fract(vec3(gw_p.xyx) * 0.1031);
+	gw_p3 += dot(gw_p3, gw_p3.yzx + 33.33);
+	return fract((gw_p3.x + gw_p3.y) * gw_p3.z);
 }
 
 // smooth value noise, -1 - 1
-float gnd_wind_noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	float n = mix(
-		mix(gnd_wind_hash(i), gnd_wind_hash(i + vec2(1.0, 0.0)), u.x),
-		mix(gnd_wind_hash(i + vec2(0.0, 1.0)), gnd_wind_hash(i + vec2(1.0, 1.0)), u.x),
-		u.y
+float gnd_wind_noise(vec2 gw_p) {
+	vec2 gw_i = floor(gw_p);
+	vec2 gw_f = fract(gw_p);
+	vec2 gw_u = gw_f * gw_f * (3.0 - 2.0 * gw_f);
+	float gw_n = mix(
+		mix(gnd_wind_hash(gw_i), gnd_wind_hash(gw_i + vec2(1.0, 0.0)), gw_u.x),
+		mix(gnd_wind_hash(gw_i + vec2(0.0, 1.0)), gnd_wind_hash(gw_i + vec2(1.0, 1.0)), gw_u.x),
+		gw_u.y
 	);
-	return n * 2.0 - 1.0;
+	return gw_n * 2.0 - 1.0;
 }
 
-vec3 gnd_wind_gust(vec2 ground_position, vec2 wind, float strength, float gust_size, float time) {
-	if (strength <= 0.0) {
+vec3 gnd_wind_gust(vec2 gw_ground_position, vec2 gw_wind, float gw_strength, float gw_gust_size, float gw_time) {
+	if (gw_strength <= 0.0) {
 		return vec3(0.0);
 	}
-	float wind_speed = length(wind);
-	vec2 along = wind_speed > 0.01 ? wind / wind_speed : vec2(1.0, 0.0);
-	vec2 across = vec2(-along.y, along.x);
+	float gw_wind_speed = length(gw_wind);
+	vec2 gw_along = gw_wind_speed > 0.01 ? gw_wind / gw_wind_speed : vec2(1.0, 0.0);
+	vec2 gw_across = vec2(-gw_along.y, gw_along.x);
 	// a noise of gusts the wind carries along and that changes as it goes, so they come irregularly,
 	// stronger and weaker, not as the even beat waves made
-	vec2 carried = (ground_position - along * time * max(wind_speed, 1.0)) / max(gust_size, 0.1);
-	vec2 coordinates = vec2(dot(carried, along), dot(carried, across) * 1.6);
-	float drift = time * 0.07;
-	float gust = gnd_wind_noise(coordinates + vec2(drift, 0.0)) * 0.7
-		+ gnd_wind_noise(coordinates * 2.3 + vec2(17.3, -drift * 1.7)) * 0.3;
-	float side = gnd_wind_noise(coordinates * 0.8 + vec2(-5.1, 9.7 + drift));
-	vec2 shove = (along * gust + across * side * 0.3) * strength;
-	return vec3(shove.x, side * strength * 0.03, shove.y);
+	vec2 gw_carried = (gw_ground_position - gw_along * gw_time * max(gw_wind_speed, 1.0)) / max(gw_gust_size, 0.1);
+	vec2 gw_coordinates = vec2(dot(gw_carried, gw_along), dot(gw_carried, gw_across) * 1.6);
+	float gw_drift = gw_time * 0.07;
+	float gw_gust = gnd_wind_noise(gw_coordinates + vec2(gw_drift, 0.0)) * 0.7
+		+ gnd_wind_noise(gw_coordinates * 2.3 + vec2(17.3, -gw_drift * 1.7)) * 0.3;
+	float gw_side = gnd_wind_noise(gw_coordinates * 0.8 + vec2(-5.1, 9.7 + gw_drift));
+	vec2 gw_shove = (gw_along * gw_gust + gw_across * gw_side * 0.3) * gw_strength;
+	return vec3(gw_shove.x, gw_side * gw_strength * 0.03, gw_shove.y);
 }
 
 // The eddies: a thing drawn round a slow, wide loop of its own (seed and detail 0 - 1 its own), by
 // up to amplitude metres, each loop taking some 10 - 25 s
-vec3 gnd_wind_eddy(float seed, float detail, float amplitude, float time) {
-	float eddy = time * mix(0.25, 0.6, fract(seed * 7.31)) + seed * 6.2832;
-	return amplitude * mix(0.4, 1.0, detail) * vec3(sin(eddy), 0.45 * sin(eddy * 1.37 + 1.7), cos(eddy * 0.91 + 0.6));
+vec3 gnd_wind_eddy(float gw_seed, float gw_detail, float gw_amplitude, float gw_time) {
+	float gw_eddy = gw_time * mix(0.25, 0.6, fract(gw_seed * 7.31)) + gw_seed * 6.2832;
+	return gw_amplitude * mix(0.4, 1.0, gw_detail) * vec3(sin(gw_eddy), 0.45 * sin(gw_eddy * 1.37 + 1.7), cos(gw_eddy * 0.91 + 0.6));
 }
 
 #ifdef GND_WIND_GLOBALS
@@ -65,20 +65,20 @@ global uniform float gnd_wind_gust_size;
 
 // The wind where world_position is, in metres a second: the wind itself, stronger and weaker as its
 // gusts sweep past, and turned about a little by the eddies
-vec3 gnd_wind_at(vec3 world_position) {
-	vec2 wind = gnd_wind_direction * gnd_wind_speed;
-	float wind_speed = length(wind);
-	if (wind_speed < 0.0001) {
+vec3 gnd_wind_at(vec3 gw_world_position) {
+	vec2 gw_wind = gnd_wind_direction * gnd_wind_speed;
+	float gw_wind_speed = length(gw_wind);
+	if (gw_wind_speed < 0.0001) {
 		return vec3(0.0);
 	}
 	// a gust's shove changes as its wave passes at the wind's speed: its rate is the gust's extra speed
-	vec3 shove = gnd_wind_gust(world_position.xz, wind, gnd_wind_gust_strength, gnd_wind_gust_size, TIME);
-	vec2 along = wind / wind_speed;
-	float gusting = dot(shove.xz, along) * 6.2832 * max(wind_speed, 1.0) / max(gnd_wind_gust_size, 0.1) * 0.7;
+	vec3 gw_shove = gnd_wind_gust(gw_world_position.xz, gw_wind, gnd_wind_gust_strength, gnd_wind_gust_size, TIME);
+	vec2 gw_along = gw_wind / gw_wind_speed;
+	float gw_gusting = dot(gw_shove.xz, gw_along) * 6.2832 * max(gw_wind_speed, 1.0) / max(gnd_wind_gust_size, 0.1) * 0.7;
 	// the eddies turn it by up to some 15 degrees, over ten metres or so, slowly
-	float turn = gnd_wind_turbulence * 0.25 * sin(world_position.x * 0.21 + TIME * 0.23) * cos(world_position.z * 0.17 - TIME * 0.19);
-	vec2 turned = vec2(along.x * cos(turn) - along.y * sin(turn), along.x * sin(turn) + along.y * cos(turn));
-	vec2 velocity = turned * max(wind_speed + gusting, 0.0);
-	return vec3(velocity.x, 0.0, velocity.y);
+	float gw_turn = gnd_wind_turbulence * 0.25 * sin(gw_world_position.x * 0.21 + TIME * 0.23) * cos(gw_world_position.z * 0.17 - TIME * 0.19);
+	vec2 gw_turned = vec2(gw_along.x * cos(gw_turn) - gw_along.y * sin(gw_turn), gw_along.x * sin(gw_turn) + gw_along.y * cos(gw_turn));
+	vec2 gw_velocity = gw_turned * max(gw_wind_speed + gw_gusting, 0.0);
+	return vec3(gw_velocity.x, 0.0, gw_velocity.y);
 }
 #endif
