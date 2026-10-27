@@ -28,6 +28,7 @@ sky = SubResource("Sky_xl7dv")
 ambient_light_source = 3
 tonemap_mode = 4
 ssao_enabled = true
+ssr_enabled = true
 glow_enabled = true
 glow_intensity = 0.4
 fog_enabled = true
