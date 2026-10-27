@@ -301,11 +301,11 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
         _refresh_editor_preview()
 ## A flake's size, in metres (the mid layer's are smaller)
 @export_range(0.002, 0.08, 0.001, "suffix:m") var snow_flake_size: float = 0.022
-@export_range(0.1, 5.0, 0.01, "suffix:m/s") var snow_fall_speed: float = 0.5
+@export_range(0.1, 5.0, 0.01, "suffix:m/s") var snow_fall_speed: float = 0.9
 ## How far the flakes sway to the sides
 @export_range(0.0, 1.5, 0.01, "suffix:m") var snow_sway: float = 0.1
 ## How much of the wind's speed the snow drifts at (near the ground, out of the full wind aloft)
-@export_range(0.0, 2.0, 0.01) var snow_wind_drift: float = 0.6
+@export_range(0.0, 2.0, 0.01) var snow_wind_drift: float = 0.5
 ## Flakes to a cell of the field, relative to the default
 @export_range(0.1, 4.0, 0.01) var snow_density: float = 1.0
 ## How much a falling snow fogs the view (the Skydome's fog, or the Environment's without one): 0
