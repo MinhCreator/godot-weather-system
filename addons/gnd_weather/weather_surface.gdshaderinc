@@ -351,16 +351,16 @@ vec3 gnd_weather_surface_normal(vec3 world_normal, vec3 world_position, float pu
 
 // The weather on a surface: the snow, the wet and the water standing on it (puddling, as for
 // gnd_weather_standing_water())
-void gnd_weather_surface_puddled(inout vec3 albedo, inout float roughness, vec3 world_normal, vec3 world_position, float puddling) {
+void gnd_weather_surface_puddled(inout vec3 surface_albedo, inout float surface_roughness, vec3 world_normal, vec3 world_position, float puddling) {
 	// wet: darker (the water fills the pores) and glossier
 	float wet = clamp(gnd_wetness, 0.0, 1.0) * gnd_weather_shelter_exposure(world_position).r;
-	albedo *= mix(1.0, 0.62, wet);
-	roughness = mix(roughness, min(roughness, 0.18), wet * 0.85);
+	surface_albedo *= mix(1.0, 0.62, wet);
+	surface_roughness = mix(surface_roughness, min(surface_roughness, 0.18), wet * 0.85);
 	// standing water: a mirror over a darker ground, ice in a frost
 	float water = gnd_weather_standing_water(world_normal, world_position, puddling);
 	float ice = smoothstep(0.5, -1.0, gnd_air_temperature);
-	albedo *= mix(1.0, mix(0.45, 0.8, ice), water);
-	roughness = mix(roughness, mix(0.02, 0.1, ice), water);
+	surface_albedo *= mix(1.0, mix(0.45, 0.8, ice), water);
+	surface_roughness = mix(surface_roughness, mix(0.02, 0.1, ice), water);
 
 	// soaked, it greys to a glistening slush, holed by the rain
 	float snow = gnd_weather_snow(world_normal, world_position);
@@ -373,10 +373,10 @@ void gnd_weather_surface_puddled(inout vec3 albedo, inout float roughness, vec3 
 	// drawn, the snow greyed as much on the whole
 	vec3 snow_albedo = mix(GND_SNOW_ALBEDO, GND_SLUSH_ALBEDO, slush) * mix(1.0, 0.6, sqrt(pits)) * (1.0 + rim * 0.15)
 		* (1.0 - gnd_weather_rain_wear() * 0.08);
-	albedo = mix(albedo, snow_albedo, snow);
-	roughness = mix(roughness, mix(0.75, 0.3, slush), snow);
+	surface_albedo = mix(surface_albedo, snow_albedo, snow);
+	surface_roughness = mix(surface_roughness, mix(0.75, 0.3, slush), snow);
 }
 
-void gnd_weather_surface(inout vec3 albedo, inout float roughness, vec3 world_normal, vec3 world_position) {
-	gnd_weather_surface_puddled(albedo, roughness, world_normal, world_position, 0.5);
+void gnd_weather_surface(inout vec3 surface_albedo, inout float surface_roughness, vec3 world_normal, vec3 world_position) {
+	gnd_weather_surface_puddled(surface_albedo, surface_roughness, world_normal, world_position, 0.5);
 }
