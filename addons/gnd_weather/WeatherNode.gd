@@ -387,8 +387,9 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
     set(value):
         snowfall_depth_per_hour = maxf(value, 0.0)
         _weather_input_changed()
-## How deep the snow a degree above freezing melts away in a world hour
-@export_range(0.0, 0.05, 0.0001, "suffix:m/h") var snow_melt_rate: float = 0.001:
+## How deep the snow a degree above freezing melts away in a world hour: a settled snow's measured
+## 3 - 6 mm of water a degree a day, some 0.4 - 0.8 mm of the snow an hour
+@export_range(0.0, 0.05, 0.0001, "suffix:m/h") var snow_melt_rate: float = 0.0006:
     set(value):
         snow_melt_rate = maxf(value, 0.0)
         _weather_input_changed()

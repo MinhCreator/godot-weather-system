@@ -75,8 +75,8 @@ sides: keep it to dense meshes. `#define GND_SNOW_MAX_DEPTH` before the include 
 surface is raised however deep the snow lies (1 m), so it does not bury what the game does not.
 
 The snow lies `snowfall_depth_per_hour` (6 cm) deeper for every world hour of a heavy snowfall,
-covering the ground from some 3 cm; above freezing it melts `snow_melt_rate` (1 mm) a degree an
-hour, three times as fast in rain. A frost's wind over `snow_drift_wind_speed` (4 m/s) blows it into
+covering the ground from some 3 cm; above freezing it melts `snow_melt_rate` (0.6 mm) a degree an
+hour, as a settled snow does by the degree-day measurements, three times as fast in rain. A frost's wind over `snow_drift_wind_speed` (4 m/s) blows it into
 drifts some 8 m apart across its way - a long slope up from the windward side, a steep lee face,
 scoured thin between them - within `snow_drift_hours` (1) for a wind 6 m/s stronger, faster by the
 cube of its speed; a snow falling in still air covers them over.

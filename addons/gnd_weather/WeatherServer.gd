@@ -106,7 +106,7 @@ static func _make_default_weather_state() -> Dictionary:
         "snow_drift_angle": 0.0,
         "wetness": 0.0,
         "snowfall_depth_per_hour": 0.06,
-        "snow_melt_rate": 0.001,
+        "snow_melt_rate": 0.0006,
         "snow_drift_wind_speed": 4.0,
         "snow_drift_hours": 1.0,
         "wetting_hours": 0.25,
@@ -412,7 +412,7 @@ static func _advance_ground(state: Dictionary, world_seconds: float) -> void:
     depth += fallen
     var melt := 0.0
     if temperature > 0.0:
-        melt = minf(depth, hours * float(state.get("snow_melt_rate", 0.001)) * temperature * (1.0 + rainfall * 2.0))
+        melt = minf(depth, hours * float(state.get("snow_melt_rate", 0.0006)) * temperature * (1.0 + rainfall * 2.0))
     depth -= melt
     _advance_snow_drift(state, hours, depth, fallen, temperature)
 
