@@ -68,7 +68,12 @@ void fragment() {
 much of the standing water the surface holds: a platform's or a pavement's paving 1, a soil 0.3 or
 so, a track's ballast that lets it through 0 (`gnd_weather_surface()` takes 0.5). The water's
 mirror needs something to reflect: screen-space reflections (`Environment.ssr_enabled`) or
-reflection probes.
+reflection probes. Set the water's level face, ringed by the rain's drops, as the normal with
+`gnd_weather_water_normal(world_normal, world_position, puddling)` in `fragment()`.
+
+Under a shelter (a `PrecipitationVolume` keeping the precipitation out, the four nearest) the
+surfaces stay dry and clear of snow, all but the windward side a slanting rain or a blowing snow
+gets in at: traced back the way it came, past the roof's edge (`gnd_weather_sheltered()`).
 
 A dense mesh - a terrain - can heap the snow up as well:
 
@@ -100,7 +105,9 @@ light rain makes no puddles, a frozen ground hardly drinks), and the water dries
 `drying_mm_per_hour` (0.3, faster the warmer).
 
 The ground's state is in the shader globals `gnd_snow_depth` (m), `gnd_snow_cover`, `gnd_snow_drift`,
-`gnd_wetness`, `gnd_puddles` (0 - 1), `gnd_snow_drift_angle` (the way the wind drifted it, x towards
+`gnd_wetness`, `gnd_rain` (0 - 1), `gnd_puddles` (1 the hollows full, up to 3 flooding),
+`gnd_shelter_count`, `gnd_shelter_0` - `gnd_shelter_3` (mat4), `gnd_precipitation_slant` (vec2),
+`gnd_snow_drift_angle` (the way the wind drifted it, x towards
 z, radians) and `gnd_air_temperature` (°C), for shaders of your own, and in
 `WeatherServer.get_weather_state()`. `WeatherServer.set_ground_state(world, {"snow_depth": ...,
 "snow_drift": ..., "wetness": ..., "standing_water": ...})` sets it, as the node's properties do.

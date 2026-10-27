@@ -27,7 +27,18 @@ const AIR_TEMPERATURE_GLOBAL := &"gnd_air_temperature"
 ## long their waves are
 const WIND_GUST_STRENGTH_GLOBAL := &"gnd_wind_gust_strength"
 const WIND_GUST_SIZE_GLOBAL := &"gnd_wind_gust_size"
-## The float shader globals the weather adds where a project does not have them
+## The rain falling on the ground (0 - 1, its share of the precipitation): the rings on the standing
+## water
+const RAIN_GLOBAL := &"gnd_rain"
+## The shelters over the ground (PrecipitationVolumes keeping the precipitation out, the nearest
+## MAX_GROUND_SHELTERS): how many, each a world-to-its-box transform scaled to -1 - 1, and the way the
+## precipitation came down last (sideways for a metre fallen, x and z), so a slanting one wets and
+## snows in under a roof from the windward side
+const SHELTER_COUNT_GLOBAL := &"gnd_shelter_count"
+const SHELTER_GLOBALS: Array[StringName] = [&"gnd_shelter_0", &"gnd_shelter_1", &"gnd_shelter_2", &"gnd_shelter_3"]
+const MAX_GROUND_SHELTERS := 4
+const PRECIPITATION_SLANT_GLOBAL := &"gnd_precipitation_slant"
+## The shader globals the weather adds where a project does not have them
 const GROUND_GLOBAL_DEFAULTS := {
     &"gnd_snow_cover": 0.0,
     &"gnd_snow_depth": 0.0,
@@ -38,6 +49,13 @@ const GROUND_GLOBAL_DEFAULTS := {
     &"gnd_air_temperature": 10.0,
     &"gnd_wind_gust_strength": 0.0,
     &"gnd_wind_gust_size": 40.0,
+    &"gnd_rain": 0.0,
+    &"gnd_shelter_count": 0.0,
+    &"gnd_shelter_0": Projection.IDENTITY,
+    &"gnd_shelter_1": Projection.IDENTITY,
+    &"gnd_shelter_2": Projection.IDENTITY,
+    &"gnd_shelter_3": Projection.IDENTITY,
+    &"gnd_precipitation_slant": Vector2.ZERO,
 }
 ## The snow's depth at which it covers the ground, in metres: below it the ground shows through
 ## in patches (weather_surface.gdshaderinc has the same)
@@ -484,6 +502,34 @@ static func _apply_ground_globals(state: Dictionary) -> void:
     RenderingServer.global_shader_parameter_set(WETNESS_GLOBAL, float(state.get("wetness", 0.0)))
     RenderingServer.global_shader_parameter_set(PUDDLES_GLOBAL, float(state.get("puddles", 0.0)))
     RenderingServer.global_shader_parameter_set(AIR_TEMPERATURE_GLOBAL, float(state.get("air_temperature", 10.0)))
+    var rain := clampf(float(state.get("global_precipitation", 0.0)), 0.0, 1.0) * (1.0 - clampf(float(state.get("snow_fraction", 0.0)), 0.0, 1.0))
+    RenderingServer.global_shader_parameter_set(RAIN_GLOBAL, rain)
+
+
+## The shelters over the ground for the materials (weather_surface.gdshaderinc), and the way the
+## precipitation slants (sideways for a metre fallen)
+static func set_ground_shelters(volumes: Array, slant: Vector2) -> void:
+    _ensure_ground_globals()
+    var count := mini(volumes.size(), MAX_GROUND_SHELTERS)
+    for index in MAX_GROUND_SHELTERS:
+        var to_box := Projection.IDENTITY
+        if index < count:
+            var volume := volumes[index] as PrecipitationVolume
+            var half := volume.get_half_size().max(Vector3(0.01, 0.01, 0.01))
+            to_box = Projection(Transform3D(Basis.from_scale(Vector3.ONE / half), Vector3.ZERO) * volume.global_transform.affine_inverse())
+        RenderingServer.global_shader_parameter_set(SHELTER_GLOBALS[index], to_box)
+    RenderingServer.global_shader_parameter_set(SHELTER_COUNT_GLOBAL, float(count))
+    RenderingServer.global_shader_parameter_set(PRECIPITATION_SLANT_GLOBAL, slant)
+
+
+## The project setting's type and the RenderingServer's for a global's default value
+static func _get_global_types(value: Variant) -> Array:
+    match typeof(value):
+        TYPE_VECTOR2:
+            return ["vec2", RenderingServer.GLOBAL_VAR_TYPE_VEC2]
+        TYPE_PROJECTION:
+            return ["mat4", RenderingServer.GLOBAL_VAR_TYPE_MAT4]
+    return ["float", RenderingServer.GLOBAL_VAR_TYPE_FLOAT]
 
 
 static var _ground_globals_ready := false
@@ -497,8 +543,8 @@ static func _ensure_ground_globals() -> void:
     # by the project settings: asking the RenderingServer for its globals stalls it, and it says so
     for global_name: StringName in GROUND_GLOBAL_DEFAULTS:
         if not ProjectSettings.has_setting("shader_globals/" + String(global_name)):
-            RenderingServer.global_shader_parameter_add(
-                global_name, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, GROUND_GLOBAL_DEFAULTS[global_name])
+            var value: Variant = GROUND_GLOBAL_DEFAULTS[global_name]
+            RenderingServer.global_shader_parameter_add(global_name, _get_global_types(value)[1], value)
     _ground_globals_ready = true
 
 
@@ -612,7 +658,8 @@ static func ensure_wind_project_settings() -> void:
     for global_name: StringName in GROUND_GLOBAL_DEFAULTS:
         var setting := "shader_globals/" + String(global_name)
         if not ProjectSettings.has_setting(setting):
-            ProjectSettings.set_setting(setting, {"type": "float", "value": GROUND_GLOBAL_DEFAULTS[global_name]})
+            var value: Variant = GROUND_GLOBAL_DEFAULTS[global_name]
+            ProjectSettings.set_setting(setting, {"type": _get_global_types(value)[0], "value": value})
             dirty = true
 
     if not ProjectSettings.has_setting(String(WIND_PATTERN_SETTING)):

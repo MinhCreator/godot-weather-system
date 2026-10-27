@@ -64,6 +64,34 @@ gnd_puddles={
 "type": "float",
 "value": 0.0
 }
+gnd_rain={
+"type": "float",
+"value": 0.0
+}
+gnd_shelter_count={
+"type": "float",
+"value": 0.0
+}
+gnd_shelter_0={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+gnd_shelter_1={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+gnd_shelter_2={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+gnd_shelter_3={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+gnd_precipitation_slant={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 gnd_air_temperature={
 "type": "float",
 "value": 10.0
