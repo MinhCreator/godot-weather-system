@@ -149,7 +149,7 @@ float gnd_weather_rain_wear() {
 // as hard as it rains, wider the wetter the snow. x - how deep a point lies in one (0 - 1, the
 // deepest at its middle), yz - the slope of the cup's side (x, z), per metre of its depth. Gone where
 // a pixel is wider than they are (fragment() only), for gnd_weather_rain_wear() to grey the snow
-// as they would
+// as they would. On the slush thrown up about a hole x is below 0
 vec3 gnd_weather_rain_pits(vec2 world_xz) {
 	float wear = gnd_weather_rain_wear();
 	float faded = 1.0 - smoothstep(0.01, 0.04, length(fwidth(world_xz)));
@@ -160,23 +160,32 @@ vec3 gnd_weather_rain_pits(vec2 world_xz) {
 	vec2 p = world_xz / CELL;
 	vec2 cell = floor(p);
 	vec3 pit = vec3(0.0);
+	float nearest = 1.4;
 	for (int j = -1; j <= 1; j++) {
 		for (int i = -1; i <= 1; i++) {
 			vec2 c = cell + vec2(float(i), float(j));
-			if (gnd_weather_hash(c * 2.3 + 1.7) > 0.3 + wear * 0.5) {
+			if (gnd_weather_hash(c * 2.3 + 1.7) > 0.15 + wear * 0.3) {
 				continue;
 			}
 			vec2 centre = c + vec2(gnd_weather_hash(c + 3.3), gnd_weather_hash(c + 7.9));
-			float radius = mix(0.25, 0.55, wear) * mix(0.5, 1.3, gnd_weather_hash(c + 11.1));
+			float radius = mix(0.2, 0.45, wear) * mix(0.5, 1.2, gnd_weather_hash(c + 11.1));
 			vec2 d = p - centre;
 			float r = length(d) / radius;
-			if (r >= 1.0) {
+			// the nearest hole's, rim and all
+			if (r >= nearest) {
 				continue;
 			}
-			// a cup, its sides the steeper the nearer its rim
-			float depth = (1.0 - r * r) * mix(0.6, 1.0, gnd_weather_hash(c + 5.5));
-			if (depth > pit.x) {
-				pit = vec3(depth, -2.0 * d / (radius * radius) / CELL * mix(0.6, 1.0, gnd_weather_hash(c + 5.5)));
+			nearest = r;
+			float strength = mix(0.6, 1.0, gnd_weather_hash(c + 5.5));
+			vec2 outward = d / max(length(d), 0.0001) / radius / CELL;
+			if (r < 1.0) {
+				// a cup, its sides the steeper the nearer its rim
+				pit = vec3(1.0 - r * r, -2.0 * r * outward) * strength;
+			} else {
+				// and the slush it threw up about it, a low rim: what tells a hole from a bump
+				float rim = 1.0 - pow((r - 1.2) / 0.2, 2.0);
+				// (x below 0: on the rim, lighter)
+				pit = vec3(-0.5 * max(rim, 0.0), 0.35 * 2.0 * (r - 1.2) / 0.04 * outward) * strength * step(0.0, rim);
 			}
 		}
 	}
@@ -331,8 +340,8 @@ vec3 gnd_weather_surface_normal(vec3 world_normal, vec3 world_position, float pu
 	if (snow <= 0.001) {
 		return normal;
 	}
-	// a hole a centimetre and a half deep
-	vec2 slope = gnd_weather_rain_pits(world_position.xz).yz * 0.015;
+	// a hole a centimetre deep
+	vec2 slope = gnd_weather_rain_pits(world_position.xz).yz * 0.01;
 	return normalize(mix(normal, normalize(normal + vec3(slope.x, 0.0, slope.y)), snow));
 }
 
@@ -349,13 +358,17 @@ void gnd_weather_surface_puddled(inout vec3 albedo, inout float roughness, vec3 
 	albedo *= mix(1.0, mix(0.45, 0.8, ice), water);
 	roughness = mix(roughness, mix(0.02, 0.1, ice), water);
 
-	// soaked, it greys to a glistening slush, a little greyer in the rain's dimples
+	// soaked, it greys to a glistening slush, holed by the rain
 	float snow = gnd_weather_snow(world_normal, world_position);
-	float pits = gnd_weather_rain_pits(world_position.xz).x;
-	float slush = clamp(gnd_snow_wetness * 0.8 + pits * 0.3, 0.0, 1.0);
-	// the holes' bottoms in their own shadow; far off, where they are not drawn, the snow greyed
-	// as much on the whole
-	vec3 snow_albedo = mix(GND_SNOW_ALBEDO, GND_SLUSH_ALBEDO, slush) * mix(1.0, 0.6, pits) * (1.0 - gnd_weather_rain_wear() * 0.12);
+	float pit_depth = gnd_weather_rain_pits(world_position.xz).x;
+	float pits = max(pit_depth, 0.0);
+	float rim = max(-pit_depth, 0.0);
+	float slush = clamp(gnd_snow_wetness * 0.8 + pits * 0.2 - rim * 0.3, 0.0, 1.0);
+	// a hole's inside in the shadow of its sides, the sky hidden from it, and the rim of slush about
+	// it lighter: so it reads as a hole whichever way the light comes; far off, where they are not
+	// drawn, the snow greyed as much on the whole
+	vec3 snow_albedo = mix(GND_SNOW_ALBEDO, GND_SLUSH_ALBEDO, slush) * mix(1.0, 0.6, sqrt(pits)) * (1.0 + rim * 0.15)
+		* (1.0 - gnd_weather_rain_wear() * 0.08);
 	albedo = mix(albedo, snow_albedo, snow);
 	roughness = mix(roughness, mix(0.75, 0.3, slush), snow);
 }
