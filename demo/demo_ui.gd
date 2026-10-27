@@ -47,12 +47,15 @@ func _ready() -> void:
 
     var buttons := HBoxContainer.new()
     box.add_child(buttons)
-    for preset in [["Clear", 0.0], ["Snowed in", 1.0]]:
+    # the snow's depth, how far the wind has drifted it
+    for preset in [["Clear", 0.0, 0.0], ["Snowed in", 0.4, 0.8]]:
         var button := Button.new()
         button.text = preset[0]
-        var cover: float = preset[1]
+        var depth: float = preset[1]
+        var drift: float = preset[2]
         button.pressed.connect(func() -> void:
-            _weather.snow_cover = cover
+            _weather.snow_depth = depth
+            _weather.snow_drift = drift
             _weather.wetness = 0.0)
         buttons.add_child(button)
     var blizzard := Button.new()
@@ -67,10 +70,11 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
     var seasons := ["winter", "spring", "summer", "autumn"]
-    _readout.text = "falling: %d%% snow, wind %.1f m/s   ground: snow %d%%, wet %d%%   season: %s" % [
+    _readout.text = "falling: %d%% snow, wind %.1f m/s\nground: snow %d cm, %d%% drifted, wet %d%%   season: %s" % [
         roundi(_weather.get_falling_snow_fraction() * 100.0),
         WeatherServer.get_final_wind_speed(_weather.get_world_3d()),
-        roundi(_weather.snow_cover * 100.0),
+        roundi(_weather.snow_depth * 100.0),
+        roundi(_weather.snow_drift * 100.0),
         roundi(_weather.wetness * 100.0),
         seasons[_weather.season],
     ]

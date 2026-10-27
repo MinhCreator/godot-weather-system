@@ -15,7 +15,8 @@ there is one, and works without it.
 * a heavy snow that hides the world (`fog_snow_affect`), and a blizzard in a gusty wind
 * the wind: direction, speed in m/s, gusts sweeping across the scene and swirls of local turbulence,
   for the rain, the snow and the vegetation alike
-* snow cover and wetness of the ground over the world's time, for the scene's own materials
+* snow lying deeper and deeper over the world's time and melting in a thaw, blown into drifts
+  across the wind in a frost, and the ground wetting and drying, for the scene's own materials
 * puddles that ripple in the rain, dry up, freeze and go under the snow
 * `PrecipitationVolume`s - shelters, vehicle cabs - that keep it out, letting a slanting one in from
   the windward side
@@ -32,7 +33,7 @@ there is one, and works without it.
 4. Set the weather: the **Weather** group (`precipitation_intensity`, `precipitation_snow` or
    `snow_from_temperature` with `air_temperature`, clouds, storm), the **Wind** group, the
    **Season** group (`latitude`, `set_date()`) and the **Ground** group (`weather_time_scale` - the
-   game's time scale - and a scenario's starting `snow_cover` and `wetness`).
+   game's time scale - and a scenario's starting `snow_depth`, `snow_drift` and `wetness`).
 
 The `demo/` project shows all of it, with a panel of the inputs.
 
@@ -68,12 +69,23 @@ void vertex() {
 }
 ```
 
-and light its heaps with `gnd_weather_snow_normal()` in `fragment()`. It moves vertices, so a box
-of eight corners would only part its top face from its sides: keep it to dense meshes.
-`#define GND_SNOW_MAX_DEPTH` before the include sets how deep the snow lies at its fullest (0.25 m).
+and light its heaps, drifts and the wind's ripples on them with `gnd_weather_snow_normal()` in
+`fragment()`. It moves vertices, so a box of eight corners would only part its top face from its
+sides: keep it to dense meshes. `#define GND_SNOW_MAX_DEPTH` before the include caps how far a
+surface is raised however deep the snow lies (1 m), so it does not bury what the game does not.
 
-The ground's state is in the shader globals `gnd_snow_cover`, `gnd_wetness` (0 - 1) and
-`gnd_air_temperature` (°C), for shaders of your own, and in `WeatherServer.get_weather_state()`.
+The snow lies `snowfall_depth_per_hour` (6 cm) deeper for every world hour of a heavy snowfall,
+covering the ground from some 3 cm; above freezing it melts `snow_melt_rate` (1 mm) a degree an
+hour, three times as fast in rain. A frost's wind over `snow_drift_wind_speed` (4 m/s) blows it into
+drifts some 8 m apart across its way - a long slope up from the windward side, a steep lee face,
+scoured thin between them - within `snow_drift_hours` (1) for a wind 6 m/s stronger, faster by the
+cube of its speed; a snow falling in still air covers them over.
+
+The ground's state is in the shader globals `gnd_snow_depth` (m), `gnd_snow_cover`, `gnd_snow_drift`,
+`gnd_wetness` (0 - 1), `gnd_snow_drift_angle` (the way the wind drifted it, x towards z, radians)
+and `gnd_air_temperature` (°C), for shaders of your own, and in `WeatherServer.get_weather_state()`.
+`WeatherServer.set_ground_state(world, {"snow_depth": ..., "snow_drift": ..., "wetness": ...})`
+sets it, as the node's properties do.
 
 ## Puddles
 

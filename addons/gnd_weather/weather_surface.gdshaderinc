@@ -19,6 +19,14 @@
 global uniform float gnd_snow_cover;
 global uniform float gnd_wetness;
 global uniform float gnd_air_temperature;
+// how deep the snow lies on the average, in metres; how far the wind has drifted it (0 - 1) and the
+// way it blew it (an angle on the ground plane, x towards z, in radians)
+global uniform float gnd_snow_depth;
+global uniform float gnd_snow_drift;
+global uniform float gnd_snow_drift_angle;
+
+// the depth at which the snow covers the ground (WeatherServer.SNOW_COVER_DEPTH)
+const float GND_SNOW_COVER_DEPTH = 0.03;
 
 const vec3 GND_SNOW_ALBEDO = vec3(0.86, 0.88, 0.92);
 
@@ -40,9 +48,52 @@ float gnd_weather_noise(vec2 p) {
 	);
 }
 
+// How much deeper than the average the snow lies at a point of the ground (0 - 2 or so): in heaps a
+// metre or two across, and once the wind has blown it about, in drifts across its way some 8 m
+// apart, a long gentle slope up from the windward side and a steep face on the lee, scoured down
+// to the ground between them where the snow is thin
+float gnd_weather_snow_heaping(vec2 p) {
+	float heaps = gnd_weather_noise(p * 0.8) * 0.6 + gnd_weather_noise(p * 2.1 + 5.3) * 0.4;
+	float lying = mix(0.65, 1.35, heaps) * mix(0.75, 1.25, gnd_weather_noise(p * 0.11 + 11.7));
+	float drift = clamp(gnd_snow_drift, 0.0, 1.0);
+	if (drift <= 0.001) {
+		return lying;
+	}
+	vec2 along = vec2(cos(gnd_snow_drift_angle), sin(gnd_snow_drift_angle));
+	vec2 across = vec2(-along.y, along.x);
+	float down_wind = dot(p, along);
+	float across_wind = dot(p, across);
+	// the drifts wander and peter out across the wind
+	float x = down_wind / 8.0 + (gnd_weather_noise(vec2(across_wind * 0.07, down_wind * 0.02) + 3.1) - 0.5) * 1.6;
+	float f = fract(x);
+	float ridge = smoothstep(0.0, 0.8, f) * (1.0 - smoothstep(0.8, 1.0, f));
+	float ridged = mix(0.08, 1.9, ridge) * mix(0.85, 1.15, heaps);
+	float strength = mix(0.35, 1.0, gnd_weather_noise(vec2(across_wind * 0.05, down_wind * 0.04) + 9.2));
+	return mix(lying, mix(lying, ridged, strength), drift);
+}
+
+// The wind's ripples on drifted snow (sastrugi), in metres: ridges a metre or so apart down the wind
+// and a few centimetres high, long across it - too fine for a mesh, for the shading
+float gnd_weather_snow_ripples(vec2 p) {
+	float drift = clamp(gnd_snow_drift, 0.0, 1.0);
+	if (drift <= 0.001) {
+		return 0.0;
+	}
+	vec2 along = vec2(cos(gnd_snow_drift_angle), sin(gnd_snow_drift_angle));
+	vec2 across = vec2(-along.y, along.x);
+	float down_wind = dot(p, along);
+	float across_wind = dot(p, across);
+	float x = down_wind / 0.9 + gnd_weather_noise(vec2(across_wind * 0.35, down_wind * 0.3)) * 2.2;
+	float f = fract(x);
+	float ripple = smoothstep(0.0, 0.75, f) * (1.0 - smoothstep(0.75, 1.0, f));
+	float patches = smoothstep(0.35, 0.75, gnd_weather_noise(vec2(across_wind * 0.12, down_wind * 0.2) + 21.4));
+	return ripple * patches * drift * 0.04 * clamp(gnd_snow_depth / 0.1, 0.0, 1.0);
+}
+
 // How much snow lies on a surface (0 - 1): on what faces up, in patches while the cover is thin
 float gnd_weather_snow(vec3 world_normal, vec3 world_position) {
-	float cover = clamp(gnd_snow_cover, 0.0, 1.0);
+	// thin here where the wind has scoured it, deeper where it has heaped it up
+	float cover = clamp(gnd_snow_depth * gnd_weather_snow_heaping(world_position.xz) / GND_SNOW_COVER_DEPTH, 0.0, 1.0);
 	if (cover <= 0.001) {
 		return 0.0;
 	}
@@ -62,30 +113,27 @@ float gnd_weather_snow(vec3 world_normal, vec3 world_position) {
 	return facing_up * max(dusting, lying);
 }
 
-// How deep the snow lies at its fullest, in metres (#define it before including this to change it)
+// The deepest a surface is raised by the snow, in metres, however deep it lies (#define it before
+// including this to change it): a deeper snow would bury what the game does not bury - rails,
+// a platform's edge
 #ifndef GND_SNOW_MAX_DEPTH
-#define GND_SNOW_MAX_DEPTH 0.25
+#define GND_SNOW_MAX_DEPTH 1.0
 #endif
 
-// How deep the snow lies at a point of a surface facing up, in metres: as deep as the cover is full,
-// heaped up here and drifted away there. For vertex(), to raise the surface by:
+// How deep the snow lies at a point of a surface facing up, in metres: as deep as it lies on the
+// average, heaped up here and drifted there. For vertex(), to raise the surface by:
 //   vec3 world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 //   vec3 world_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
 //   float depth = gnd_weather_snow_depth(world_normal, world_position);
 //   VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, depth, 0.0);
 // It moves vertices, so it shows on a dense mesh (a terrain) and not on a box of eight corners.
 float gnd_weather_snow_depth(vec3 world_normal, vec3 world_position) {
-	float cover = clamp(gnd_snow_cover, 0.0, 1.0);
-	if (cover <= 0.001) {
+	if (gnd_snow_depth <= 0.0001) {
 		return 0.0;
 	}
 	float facing_up = smoothstep(0.5, 0.9, normalize(world_normal).y);
-	vec2 p = world_position.xz;
-	// heaps a metre or two across, on drifts some ten metres long
-	float heaps = gnd_weather_noise(p * 0.8) * 0.6 + gnd_weather_noise(p * 2.1 + 5.3) * 0.4;
-	float drifts = gnd_weather_noise(p * 0.11 + 11.7);
-	float depth = cover * mix(0.35, 1.0, heaps) * mix(0.6, 1.4, drifts);
-	return facing_up * depth * GND_SNOW_MAX_DEPTH;
+	float depth = gnd_snow_depth * gnd_weather_snow_heaping(world_position.xz);
+	return facing_up * min(depth, GND_SNOW_MAX_DEPTH);
 }
 
 // The surface's normal turned by the heaps the snow lies in (world space), where there is snow
@@ -97,6 +145,11 @@ vec3 gnd_weather_snow_normal(vec3 world_normal, vec3 world_position) {
 	}
 	float dx = gnd_weather_snow_depth(world_normal, world_position + vec3(e, 0.0, 0.0)) - here;
 	float dz = gnd_weather_snow_depth(world_normal, world_position + vec3(0.0, 0.0, e)) - here;
+	// and the ripples on it, finer
+	float r = 0.06;
+	float ripples = gnd_weather_snow_ripples(world_position.xz);
+	dx += (gnd_weather_snow_ripples(world_position.xz + vec2(r, 0.0)) - ripples) * e / r;
+	dz += (gnd_weather_snow_ripples(world_position.xz + vec2(0.0, r)) - ripples) * e / r;
 	return normalize(world_normal - vec3(dx, 0.0, dz) / e);
 }
 

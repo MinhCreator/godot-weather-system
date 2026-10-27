@@ -355,27 +355,53 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
     set(value):
         weather_time_scale = maxf(value, 0.0)
         _weather_input_changed()
-## The ground's snow cover (0 - 1): set it to start a scenario under snow; the weather changes it
+## How deep the snow lies, on the average: set it to start a scenario under snow; the weather
+## changes it
+@export_range(0.0, 3.0, 0.001, "or_greater", "suffix:m") var snow_depth: float = 0.0:
+    set(value):
+        snow_depth = maxf(value, 0.0)
+        if not _syncing_ground:
+            _push_ground_state({"snow_depth": snow_depth})
+## How much of the ground the snow covers (0 - 1): full from some 3 cm of it
+## (WeatherServer.SNOW_COVER_DEPTH); setting it sets the depth that covers that much
 @export_range(0.0, 1.0, 0.001) var snow_cover: float = 0.0:
     set(value):
         snow_cover = clampf(value, 0.0, 1.0)
         if not _syncing_ground:
-            _push_ground_state()
+            _push_ground_state({"snow_cover": snow_cover})
+## How far the wind has blown the snow into drifts (0 - 1), across the way it blew; setting it
+## drifts it across the wind blowing now
+@export_range(0.0, 1.0, 0.001) var snow_drift: float = 0.0:
+    set(value):
+        snow_drift = clampf(value, 0.0, 1.0)
+        if not _syncing_ground:
+            _push_ground_state({"snow_drift": snow_drift})
 ## How wet the ground is (0 - 1); the weather changes it
 @export_range(0.0, 1.0, 0.001) var wetness: float = 0.0:
     set(value):
         wetness = clampf(value, 0.0, 1.0)
         if not _syncing_ground:
-            _push_ground_state()
-## World hours a heavy snowfall takes to cover the ground
-@export_range(0.05, 48.0, 0.05, "suffix:h") var snow_accumulation_hours: float = 0.5:
+            _push_ground_state({"wetness": wetness})
+## How deep a heavy snowfall lies in a world hour (a heavy one is some 3 - 8 cm)
+@export_range(0.0, 0.5, 0.001, "suffix:m/h") var snowfall_depth_per_hour: float = 0.06:
     set(value):
-        snow_accumulation_hours = value
+        snowfall_depth_per_hour = maxf(value, 0.0)
         _weather_input_changed()
-## The cover a degree above freezing melts in a world hour
-@export_range(0.0, 2.0, 0.001) var snow_melt_rate: float = 0.05:
+## How deep the snow a degree above freezing melts away in a world hour
+@export_range(0.0, 0.05, 0.0001, "suffix:m/h") var snow_melt_rate: float = 0.001:
     set(value):
-        snow_melt_rate = value
+        snow_melt_rate = maxf(value, 0.0)
+        _weather_input_changed()
+## The wind that starts blowing the dry snow about (some 4 - 5 m/s near the ground for a fresh one)
+@export_range(0.0, 20.0, 0.1, "suffix:m/s") var snow_drift_wind_speed: float = 4.0:
+    set(value):
+        snow_drift_wind_speed = maxf(value, 0.0)
+        _weather_input_changed()
+## World hours a wind some 6 m/s past snow_drift_wind_speed takes to drift the snow most of the
+## way; a stronger one is quicker by the cube of its speed
+@export_range(0.05, 48.0, 0.05, "suffix:h") var snow_drift_hours: float = 1.0:
+    set(value):
+        snow_drift_hours = maxf(value, 0.05)
         _weather_input_changed()
 ## World hours a heavy rain takes to soak the ground
 @export_range(0.01, 12.0, 0.01, "suffix:h") var wetting_hours: float = 0.25:
@@ -507,7 +533,11 @@ func _ready() -> void:
     _refresh_environment_cache()
     _lightning_rng.randomize()
     _push_weather_server_settings()
-    _push_ground_state()
+    var ground := {"snow_depth": snow_depth, "snow_drift": snow_drift, "wetness": wetness}
+    # a scene saved with the cover alone
+    if snow_depth < snow_cover * WeatherServer.SNOW_COVER_DEPTH:
+        ground["snow_cover"] = snow_cover
+    _push_ground_state(ground)
     _push_precipitation_probe_config()
     _ensure_precipitation_field_nodes()
     _apply_weather_state(true)
@@ -641,9 +671,9 @@ func _validate_property(property: Dictionary) -> void:
         property["hint_string"] = "%.1f,%.1f,0.1,suffix:°C" % [limits.x, limits.y]
 
 
-func _push_ground_state() -> void:
+func _push_ground_state(ground: Dictionary) -> void:
     if is_inside_tree():
-        WeatherServer.set_ground_state(get_world_3d(), snow_cover, wetness)
+        WeatherServer.set_ground_state(get_world_3d(), ground)
 
 
 func _weather_input_changed() -> void:
@@ -790,8 +820,10 @@ func _push_weather_server_settings() -> void:
         "snow_change_seconds": snow_change_seconds,
         "air_temperature": get_air_temperature_celsius(),
         "time_scale": weather_time_scale,
-        "snow_accumulation_hours": snow_accumulation_hours,
+        "snowfall_depth_per_hour": snowfall_depth_per_hour,
         "snow_melt_rate": snow_melt_rate,
+        "snow_drift_wind_speed": snow_drift_wind_speed,
+        "snow_drift_hours": snow_drift_hours,
         "wetting_hours": wetting_hours,
         "drying_hours": drying_hours,
         "cloud_density": cloud_density,
@@ -833,7 +865,9 @@ func _apply_weather_state_snapshot(state: Dictionary) -> void:
     _current_snow_fraction = clampf(float(state.get("snow_fraction", get_snow_fraction())), 0.0, 1.0)
     # the inspector shows the ground as the weather changes it
     _syncing_ground = true
+    snow_depth = float(state.get("snow_depth", snow_depth))
     snow_cover = float(state.get("snow_cover", snow_cover))
+    snow_drift = float(state.get("snow_drift", snow_drift))
     wetness = float(state.get("wetness", wetness))
     _syncing_ground = false
     _current_storm_factor = clampf(float(state.get("storm_factor", 0.0)), 0.0, 1.0)

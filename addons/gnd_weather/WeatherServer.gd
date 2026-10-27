@@ -13,8 +13,12 @@ const WIND_PATTERN_SETTING := &"shader_globals/gnd_wind_pattern"
 const WIND_STRENGTH_GLOBAL := &"gnd_wind_strength"
 const WIND_TURBULENCE_GLOBAL := &"gnd_wind_turbulence"
 ## The ground's state for materials (weather_surface.gdshaderinc): snow cover and wetness 0 - 1,
-## the air's temperature in degrees Celsius
+## the air's temperature in degrees Celsius, the snow's depth in metres, how far the wind has
+## drifted it (0 - 1) and the way it blew it, an angle on the ground plane (x, z) in radians
 const SNOW_COVER_GLOBAL := &"gnd_snow_cover"
+const SNOW_DEPTH_GLOBAL := &"gnd_snow_depth"
+const SNOW_DRIFT_GLOBAL := &"gnd_snow_drift"
+const SNOW_DRIFT_ANGLE_GLOBAL := &"gnd_snow_drift_angle"
 const WETNESS_GLOBAL := &"gnd_wetness"
 const AIR_TEMPERATURE_GLOBAL := &"gnd_air_temperature"
 ## The wind's gusts for any shader (weather_wind.gdshaderinc): how far they shove, in metres, and how
@@ -24,11 +28,17 @@ const WIND_GUST_SIZE_GLOBAL := &"gnd_wind_gust_size"
 ## The float shader globals the weather adds where a project does not have them
 const GROUND_GLOBAL_DEFAULTS := {
     &"gnd_snow_cover": 0.0,
+    &"gnd_snow_depth": 0.0,
+    &"gnd_snow_drift": 0.0,
+    &"gnd_snow_drift_angle": 0.0,
     &"gnd_wetness": 0.0,
     &"gnd_air_temperature": 10.0,
     &"gnd_wind_gust_strength": 0.0,
     &"gnd_wind_gust_size": 40.0,
 }
+## The snow's depth at which it covers the ground, in metres: below it the ground shows through
+## in patches (weather_surface.gdshaderinc has the same)
+const SNOW_COVER_DEPTH := 0.03
 const VISIBLE_PRECIPITATION_PROBE_REFERENCE_DISTANCE := 8.0
 const PRECIPITATION_FIELD_FEATHER_RENDER_CUTOFF := 0.24
 const PRECIPITATION_PROBE_SUPPRESSIVE_FEATHER_BLEND_START := 0.28
@@ -90,10 +100,15 @@ static func _make_default_weather_state() -> Dictionary:
         "wind_time": 0.0,
         # the ground, which the weather changes over the world's time
         "time_scale": 1.0,
+        "snow_depth": 0.0,
         "snow_cover": 0.0,
+        "snow_drift": 0.0,
+        "snow_drift_angle": 0.0,
         "wetness": 0.0,
-        "snow_accumulation_hours": 0.5,
-        "snow_melt_rate": 0.05,
+        "snowfall_depth_per_hour": 0.06,
+        "snow_melt_rate": 0.001,
+        "snow_drift_wind_speed": 4.0,
+        "snow_drift_hours": 1.0,
         "wetting_hours": 0.25,
         "drying_hours": 3.0,
         "precipitation_volume_active_distance": INF,
@@ -281,10 +296,10 @@ static func configure_weather_state(world_3d: World3D, settings: Dictionary) -> 
         if not bool(state.get("snow_settled", false)):
             state["snow_fraction"] = state["snow_target"]
             state["snow_settled"] = true
-    for key in ["time_scale", "snow_melt_rate", "snow_change_seconds"]:
+    for key in ["time_scale", "snowfall_depth_per_hour", "snow_melt_rate", "snow_change_seconds", "snow_drift_wind_speed"]:
         if settings.has(key):
             state[key] = maxf(float(settings[key]), 0.0)
-    for key in ["snow_accumulation_hours", "wetting_hours", "drying_hours"]:
+    for key in ["snow_drift_hours", "wetting_hours", "drying_hours"]:
         if settings.has(key):
             state[key] = maxf(float(settings[key]), 0.001)
     for key in ["precipitation_intensity", "cloud_density", "cloud_overcast_intensity", "storm_intensity",
@@ -340,13 +355,26 @@ static func update_weather_state(world_3d: World3D, delta: float) -> void:
     _apply_ground_globals(state)
 
 
-## Sets the ground's snow cover and wetness (0 - 1), e.g. as a scenario starts
-static func set_ground_state(world_3d: World3D, snow_cover: float, wetness: float) -> void:
+## Sets the ground's state, e.g. as a scenario starts, by whichever of these ground has:
+## "snow_depth" (metres), "snow_cover" (0 - 1: the depth that covers that much, a full cover
+## keeping a deeper snow as it is), "snow_drift" (0 - 1, drifted the way the wind blows now),
+## "wetness" (0 - 1)
+static func set_ground_state(world_3d: World3D, ground: Dictionary) -> void:
     var state := _ensure_weather_state(world_3d)
     if state.is_empty():
         return
-    state["snow_cover"] = clampf(snow_cover, 0.0, 1.0)
-    state["wetness"] = clampf(wetness, 0.0, 1.0)
+    if ground.has("snow_depth"):
+        state["snow_depth"] = maxf(float(ground["snow_depth"]), 0.0)
+    if ground.has("snow_cover"):
+        var cover := clampf(float(ground["snow_cover"]), 0.0, 1.0)
+        if cover < 1.0 or float(state.get("snow_depth", 0.0)) < SNOW_COVER_DEPTH:
+            state["snow_depth"] = cover * SNOW_COVER_DEPTH
+    if ground.has("snow_drift"):
+        state["snow_drift"] = clampf(float(ground["snow_drift"]), 0.0, 1.0)
+        state["snow_drift_angle"] = get_global_wind_direction().angle()
+    if ground.has("wetness"):
+        state["wetness"] = clampf(float(ground["wetness"]), 0.0, 1.0)
+    state["snow_cover"] = clampf(float(state.get("snow_depth", 0.0)) / SNOW_COVER_DEPTH, 0.0, 1.0)
     _store_weather_state(world_3d, state)
     _apply_ground_globals(state)
 
@@ -363,9 +391,10 @@ static func _advance_snow_fraction(state: Dictionary, world_seconds: float) -> v
     state["snow_fraction"] = snow
 
 
-## world_seconds of the weather on the ground: the snow settles below freezing (a wet one hardly
-## above it) and melts above it, the faster the warmer and in rain; the rain and the melt wet the
-## ground, which dries the faster the warmer, slowly even in a frost
+## world_seconds of the weather on the ground: the snow lies deeper and deeper below freezing (a
+## wet one hardly above it) and melts above it, the faster the warmer and in rain; a wind blows the
+## loose, dry snow into drifts; the rain and the melt wet the ground, which dries the faster the
+## warmer, slowly even in a frost
 static func _advance_ground(state: Dictionary, world_seconds: float) -> void:
     if world_seconds <= 0.0:
         return
@@ -375,26 +404,52 @@ static func _advance_ground(state: Dictionary, world_seconds: float) -> void:
     var temperature := float(state.get("air_temperature", 10.0))
     var snowfall := precipitation * snow
     var rainfall := precipitation * (1.0 - snow)
-    var cover := float(state.get("snow_cover", 0.0))
+    var depth := float(state.get("snow_depth", 0.0))
     var wetness := float(state.get("wetness", 0.0))
 
     var settling := 1.0 - clampf((temperature - 1.0) / 2.0, 0.0, 1.0)
-    cover += snowfall * settling * hours / float(state.get("snow_accumulation_hours", 0.5))
+    var fallen := snowfall * settling * hours * float(state.get("snowfall_depth_per_hour", 0.06))
+    depth += fallen
     var melt := 0.0
     if temperature > 0.0:
-        melt = minf(cover, hours * float(state.get("snow_melt_rate", 0.05)) * temperature * (1.0 + rainfall * 2.0))
-    cover -= melt
+        melt = minf(depth, hours * float(state.get("snow_melt_rate", 0.001)) * temperature * (1.0 + rainfall * 2.0))
+    depth -= melt
+    _advance_snow_drift(state, hours, depth, fallen, temperature)
 
-    wetness += rainfall * hours / float(state.get("wetting_hours", 0.25)) + melt * 2.0
+    wetness += rainfall * hours / float(state.get("wetting_hours", 0.25)) + melt / SNOW_COVER_DEPTH * 2.0
     if rainfall < 0.01:
         wetness -= hours / float(state.get("drying_hours", 3.0)) * clampf((temperature + 5.0) / 15.0, 0.2, 2.0)
-    state["snow_cover"] = clampf(cover, 0.0, 1.0)
+    state["snow_depth"] = depth
+    state["snow_cover"] = clampf(depth / SNOW_COVER_DEPTH, 0.0, 1.0)
     state["wetness"] = clampf(wetness, 0.0, 1.0)
+
+
+## The wind above snow_drift_wind_speed blows the loose snow (below about freezing: a wet one
+## sticks) into drifts across its way, the more the harder it blows, and reshapes them as it turns;
+## a snow falling in still air covers them over
+static func _advance_snow_drift(state: Dictionary, hours: float, depth: float, fallen: float, temperature: float) -> void:
+    var drift := Vector2.from_angle(float(state.get("snow_drift_angle", 0.0))) * float(state.get("snow_drift", 0.0))
+    if depth < 0.005:
+        drift = Vector2.ZERO
+    else:
+        # 10 cm of new snow covers the drifts over most of the way
+        drift *= exp(-fallen / 0.1)
+        var blowing := maxf(_get_weather_controlled_wind_speed_for_state(state, 1.0) - float(state.get("snow_drift_wind_speed", 4.0)), 0.0) / 6.0
+        if temperature < 0.5 and blowing > 0.0:
+            # carried as the cube of the wind's speed, so a gale shapes in minutes what a breeze does in hours
+            var rate := blowing * blowing * blowing / float(state.get("snow_drift_hours", 1.0))
+            drift = drift.lerp(get_global_wind_direction(), 1.0 - exp(-rate * hours))
+    state["snow_drift"] = clampf(drift.length(), 0.0, 1.0)
+    if drift.length() > 0.0001:
+        state["snow_drift_angle"] = drift.angle()
 
 
 static func _apply_ground_globals(state: Dictionary) -> void:
     _ensure_ground_globals()
     RenderingServer.global_shader_parameter_set(SNOW_COVER_GLOBAL, float(state.get("snow_cover", 0.0)))
+    RenderingServer.global_shader_parameter_set(SNOW_DEPTH_GLOBAL, float(state.get("snow_depth", 0.0)))
+    RenderingServer.global_shader_parameter_set(SNOW_DRIFT_GLOBAL, float(state.get("snow_drift", 0.0)))
+    RenderingServer.global_shader_parameter_set(SNOW_DRIFT_ANGLE_GLOBAL, float(state.get("snow_drift_angle", 0.0)))
     RenderingServer.global_shader_parameter_set(WETNESS_GLOBAL, float(state.get("wetness", 0.0)))
     RenderingServer.global_shader_parameter_set(AIR_TEMPERATURE_GLOBAL, float(state.get("air_temperature", 10.0)))
 
@@ -426,6 +481,9 @@ static func get_weather_state(world_3d: World3D) -> Dictionary:
         "snow_fraction": float(state.get("snow_fraction", 0.0)),
         "air_temperature": float(state.get("air_temperature", 10.0)),
         "snow_cover": float(state.get("snow_cover", 0.0)),
+        "snow_depth": float(state.get("snow_depth", 0.0)),
+        "snow_drift": float(state.get("snow_drift", 0.0)),
+        "snow_drift_angle": float(state.get("snow_drift_angle", 0.0)),
         "wetness": float(state.get("wetness", 0.0)),
         "cloud_density": float(state.get("cloud_density", 0.0)),
         "cloud_overcast_intensity_input": float(state.get("cloud_overcast_intensity", 0.0)),

@@ -44,6 +44,18 @@ gnd_snow_cover={
 "type": "float",
 "value": 0.0
 }
+gnd_snow_depth={
+"type": "float",
+"value": 0.0
+}
+gnd_snow_drift={
+"type": "float",
+"value": 0.0
+}
+gnd_snow_drift_angle={
+"type": "float",
+"value": 0.0
+}
 gnd_wetness={
 "type": "float",
 "value": 0.0
