@@ -35,6 +35,12 @@ fog_light_color = Color(0.62, 0.66, 0.7, 1)
 fog_density = 0.006
 fog_sky_affect = 0.3
 
+[sub_resource type="PlaneMesh" id="PlaneMesh_mcdut"]
+material = ExtResource("1_mcdut")
+size = Vector2(120, 120)
+subdivide_width = 300
+subdivide_depth = 300
+
 [sub_resource type="BoxMesh" id="BoxMesh_1wu71"]
 material = ExtResource("3_pxwbs")
 size = Vector3(2.6, 0.14, 0.24)
@@ -75,10 +81,8 @@ light_energy = 1.1
 shadow_enabled = true
 directional_shadow_max_distance = 80.0
 
-[node name="Ground" type="CSGBox3D" parent="." unique_id=1674971224]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
-size = Vector3(120, 1, 120)
-material = ExtResource("1_mcdut")
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=268230054]
+mesh = SubResource("PlaneMesh_mcdut")
 
 [node name="Weather" type="Node3D" parent="." unique_id=478909986]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.682942, 9.417702, 3.0806046)

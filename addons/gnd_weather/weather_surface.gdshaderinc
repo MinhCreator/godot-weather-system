@@ -62,6 +62,44 @@ float gnd_weather_snow(vec3 world_normal, vec3 world_position) {
 	return facing_up * max(dusting, lying);
 }
 
+// How deep the snow lies at its fullest, in metres (#define it before including this to change it)
+#ifndef GND_SNOW_MAX_DEPTH
+#define GND_SNOW_MAX_DEPTH 0.25
+#endif
+
+// How deep the snow lies at a point of a surface facing up, in metres: as deep as the cover is full,
+// heaped up here and drifted away there. For vertex(), to raise the surface by:
+//   vec3 world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+//   vec3 world_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
+//   float depth = gnd_weather_snow_depth(world_normal, world_position);
+//   VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, depth, 0.0);
+// It moves vertices, so it shows on a dense mesh (a terrain) and not on a box of eight corners.
+float gnd_weather_snow_depth(vec3 world_normal, vec3 world_position) {
+	float cover = clamp(gnd_snow_cover, 0.0, 1.0);
+	if (cover <= 0.001) {
+		return 0.0;
+	}
+	float facing_up = smoothstep(0.5, 0.9, normalize(world_normal).y);
+	vec2 p = world_position.xz;
+	// heaps a metre or two across, on drifts some ten metres long
+	float heaps = gnd_weather_noise(p * 0.8) * 0.6 + gnd_weather_noise(p * 2.1 + 5.3) * 0.4;
+	float drifts = gnd_weather_noise(p * 0.11 + 11.7);
+	float depth = cover * mix(0.35, 1.0, heaps) * mix(0.6, 1.4, drifts);
+	return facing_up * depth * GND_SNOW_MAX_DEPTH;
+}
+
+// The surface's normal turned by the heaps the snow lies in (world space), where there is snow
+vec3 gnd_weather_snow_normal(vec3 world_normal, vec3 world_position) {
+	float e = 0.15;
+	float here = gnd_weather_snow_depth(world_normal, world_position);
+	if (here <= 0.0001) {
+		return world_normal;
+	}
+	float dx = gnd_weather_snow_depth(world_normal, world_position + vec3(e, 0.0, 0.0)) - here;
+	float dz = gnd_weather_snow_depth(world_normal, world_position + vec3(0.0, 0.0, e)) - here;
+	return normalize(world_normal - vec3(dx, 0.0, dz) / e);
+}
+
 void gnd_weather_surface(inout vec3 albedo, inout float roughness, vec3 world_normal, vec3 world_position) {
 	// wet: darker (the water fills the pores) and glossier
 	float wet = clamp(gnd_wetness, 0.0, 1.0);
