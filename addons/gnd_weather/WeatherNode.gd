@@ -1198,10 +1198,10 @@ func _update_snow_layer(
     mesh: PrecipitationMesh,
     camera: Camera3D,
     snow_intensity: float,
-    base_strength: float,
+    _base_strength: float,
     extents: Vector3,
     base_spacing: float,
-    jitter: float,
+    _jitter: float,
     speed_multiplier: float
 ) -> void:
     if mesh == null:
@@ -1213,61 +1213,53 @@ func _update_snow_layer(
         return
     var card_height: float = _get_precipitation_field_card_height(extents, layer_intensity, is_mid)
     var spacing: float = _get_precipitation_field_spacing(base_spacing, camera)
-    var view_origin := camera.global_position
     # down to the ground under a standing eye: the rain's streaks reach it from higher up, the flakes
     # have to fall all the way
-    var center_y := view_origin.y - SNOW_BELOW_EYE + card_height * 0.5
-    var field_state: Dictionary = mesh.get_field_state(
-        get_world_3d(),
-        get_instance_id(),
-        camera,
-        camera.global_transform,
-        view_origin,
-        view_origin.y + 1.0,
-        center_y,
-        base_strength,
-        extents,
-        spacing,
-        jitter,
-        Vector3.DOWN,
-        card_height * 0.5
-    )
-    if int(field_state.get("count", 0)) <= 0:
-        mesh.clear()
-        return
-
-    _set_snow_look(mesh, snow_intensity, layer_intensity, Vector3(extents.x, card_height * 0.5, extents.z),
-        center_y - view_origin.y, 0.8 if is_mid else 1.6, 0.6 if is_mid else 1.0, spacing, speed_multiplier,
-        mid_snow_color if is_mid else near_snow_color, 0.0 if is_mid else 1.0)
-    mesh.fill(field_state, global_position, Basis.IDENTITY)
+    var box_center_height := card_height * 0.5 - SNOW_BELOW_EYE
+    _update_snow_box(mesh, snow_intensity, layer_intensity, Vector3(extents.x, card_height * 0.5, extents.z),
+        box_center_height, maxi(roundi(extents.x * 2.0 / spacing), 2), 0.8 if is_mid else 1.6, 0.6 if is_mid else 1.0,
+        speed_multiplier, mid_snow_color if is_mid else near_snow_color, 0.0 if is_mid else 1.0)
 
 
-## The far snow: a grid of its own about the camera, not the field's, thinner and larger flakes in
-## a box of SNOW_FAR_CELL * SNOW_FAR_CELLS metres, which a heavy snow fills into the distance
-func _update_snow_far(camera: Camera3D, snow_intensity: float) -> void:
+## The far snow: thinner and larger flakes in a box of SNOW_FAR_CELL * SNOW_FAR_CELLS metres, which
+## a heavy snow fills into the distance
+func _update_snow_far(_camera: Camera3D, snow_intensity: float) -> void:
     if _snow_far == null:
         return
     var layer_intensity := _smooth_factor(snow_intensity, 0.05, 0.7)
     if not snow_far_layer_enabled or layer_intensity <= 0.001:
         _snow_far.clear()
         return
-    var view_origin := camera.global_position
     var half := SNOW_FAR_CELL * SNOW_FAR_CELLS * 0.5
-    var center_y := view_origin.y + half * 0.25
-    var cell_x := floori(view_origin.x / SNOW_FAR_CELL)
-    var cell_z := floori(view_origin.z / SNOW_FAR_CELL)
-    var positions := PackedVector3Array()
-    var custom_data := PackedColorArray()
-    for i in SNOW_FAR_CELLS:
-        for j in SNOW_FAR_CELLS:
-            var gx := cell_x + i - SNOW_FAR_CELLS / 2
-            var gz := cell_z + j - SNOW_FAR_CELLS / 2
-            positions.append(Vector3((float(gx) + 0.5) * SNOW_FAR_CELL, center_y, (float(gz) + 0.5) * SNOW_FAR_CELL))
-            var h := absi(hash(Vector2i(gx, gz)))
-            custom_data.append(Color(float(h % 997) / 997.0, 1.0, float(h % 991) / 991.0, float(h % 983) / 983.0))
-    _set_snow_look(_snow_far, snow_intensity, layer_intensity, Vector3(half, half * 0.4, half), center_y - view_origin.y,
-        2.2, 1.6, SNOW_FAR_CELL, 0.9, mid_snow_color, 0.0)
-    _snow_far.fill({"positions": positions, "custom_data": custom_data, "count": positions.size()}, global_position, Basis.IDENTITY)
+    _update_snow_box(_snow_far, snow_intensity, layer_intensity, Vector3(half, half * 0.4, half), half * 0.25,
+        SNOW_FAR_CELLS, 2.2, 1.6, 0.9, mid_snow_color, 0.0)
+
+
+## A snow layer: instances on a lattice fixed in the world, one box (box_extents, its half size) of
+## it, cells to a side; the shader wraps the flakes round in the box about the camera, so walking
+## only moves the box over the same snow. On the field's cells about the camera, which moved with it,
+## the flakes - scattered far over the box by the wind - came and went every refresh as cells did.
+func _update_snow_box(
+    mesh: PrecipitationMesh, snow_intensity: float, layer_intensity: float, box_extents: Vector3,
+    box_center_height: float, cells: int, size_scale: float, count_scale: float, speed_multiplier: float,
+    tint: Color, detail: float
+) -> void:
+    var cell := Vector2(box_extents.x * 2.0 / float(cells), box_extents.z * 2.0 / float(cells))
+    var lattice := Vector3(cells, cell.x, cell.y)
+    if mesh.get_meta(&"snow_lattice", Vector3.ZERO) != lattice:
+        var positions := PackedVector3Array()
+        var custom_data := PackedColorArray()
+        for i in cells:
+            for j in cells:
+                positions.append(Vector3((float(i) + 0.5) * cell.x, 0.0, (float(j) + 0.5) * cell.y))
+                var h := absi(hash(Vector3i(i, j, mesh.layer)))
+                custom_data.append(Color(float(h % 997) / 997.0, 1.0, float(h % 991) / 991.0, float(h % 983) / 983.0))
+        mesh.fill({"positions": positions, "custom_data": custom_data, "count": positions.size()}, Vector3.ZERO, Basis.IDENTITY)
+        mesh.set_meta(&"snow_lattice", lattice)
+    elif mesh.multimesh != null and mesh.multimesh.visible_instance_count == 0:
+        mesh.multimesh.visible_instance_count = mesh.multimesh.instance_count
+    _set_snow_look(mesh, snow_intensity, layer_intensity, box_extents, box_center_height, size_scale, count_scale,
+        maxf(cell.x, cell.y), speed_multiplier, tint, detail)
 
 
 ## The uniforms of a snow layer: its box (half size, centre above the camera), flakes (size and
@@ -1287,7 +1279,6 @@ func _set_snow_look(
     if wind_direction.length_squared() > 0.0001:
         wind_direction = wind_direction.normalized()
     var wind_speed := maxf(_get_wind_speed(), 0.0)
-    mesh.set_card(1.0, 1.0, box_extents, box_extents.y * 2.0)
     mesh.set_shader_parameter(&"tint", tint)
     mesh.set_shader_parameter(&"flake_size", snow_flake_size * size_scale)
     mesh.set_shader_parameter(&"fall_speed", snow_fall_speed * maxf(speed_multiplier, 0.1))

@@ -30,6 +30,12 @@ func setup(p_kind: Kind, p_layer: Layer, shader: Shader) -> PrecipitationMesh:
     kind = p_kind
     layer = p_layer
     cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    if kind == Kind.SNOW:
+        # its instances stand fixed in the world, the shader wraps the flakes round the camera:
+        # always drawn about it
+        top_level = true
+        global_transform = Transform3D.IDENTITY
+        custom_aabb = AABB(Vector3(-1.0e6, -1.0e6, -1.0e6), Vector3(2.0e6, 2.0e6, 2.0e6))
     if multimesh != null and get_card() != null and get_material() != null:
         return self
 
