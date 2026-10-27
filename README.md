@@ -9,7 +9,9 @@ there is one, and works without it.
 ## Features
 
 * rain, snow and sleet (`precipitation_intensity`, `precipitation_snow`), or the snow worked out of
-  the air temperature (`snow_from_temperature`, °C or °F)
+  the air temperature (`snow_from_temperature`, °C or °F): snow below `snow_temperature_max`
+  (-0.5 °C), rain above `rain_temperature_min` (+3.5 °C), sleet between them, the one turning to
+  the other over `snow_change_seconds` (60) of the world's time
 * a heavy snow that hides the world (`fog_snow_affect`), and a blizzard in a gusty wind
 * the wind: direction, speed in m/s, gusts sweeping across the scene and swirls of local turbulence,
   for the rain, the snow and the vegetation alike

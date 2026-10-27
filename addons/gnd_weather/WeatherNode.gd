@@ -72,7 +72,8 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
         snow_temperature_max = _from_celsius(snow_max)
         rain_temperature_min = _from_celsius(rain_min)
         notify_property_list_changed()
-## Snow below snow_temperature_max, rain above rain_temperature_min, sleet between them
+## Snow below snow_temperature_max, rain above rain_temperature_min, sleet between them - as wet
+## snow does, falling half and half at some +1.5 °C
 @export var snow_from_temperature: bool = false:
     set(value):
         snow_from_temperature = value
@@ -86,9 +87,15 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
     set(value):
         snow_temperature_max = value
         _weather_input_changed()
-@export_range(-10.0, 10.0, 0.1, "suffix:°C") var rain_temperature_min: float = 2.0:
+@export_range(-10.0, 10.0, 0.1, "suffix:°C") var rain_temperature_min: float = 3.5:
     set(value):
         rain_temperature_min = value
+        _weather_input_changed()
+## World seconds the falling snow's share takes to follow a change (most of the way), so the snow
+## turns to sleet and the sleet to rain as the air warms instead of at once; 0 at once
+@export_range(0.0, 600.0, 1.0, "suffix:s") var snow_change_seconds: float = 60.0:
+    set(value):
+        snow_change_seconds = maxf(value, 0.0)
         _weather_input_changed()
 @export_range(0.0, 1.0, 0.001) var cloud_density: float = 0.0:
     set(value):
@@ -587,6 +594,12 @@ func set_air_temperature_celsius(value: float) -> void:
     air_temperature = _from_celsius(value)
 
 
+## How much of what falls now is snow (0 - 1): get_snow_fraction(), come round to over
+## snow_change_seconds
+func get_falling_snow_fraction() -> float:
+    return _current_snow_fraction
+
+
 ## How much of the precipitation is snow (0 - 1): precipitation_snow, or out of air_temperature
 func get_snow_fraction() -> float:
     if not snow_from_temperature:
@@ -774,6 +787,7 @@ func _push_weather_server_settings() -> void:
     WeatherServer.configure_weather_state(get_world_3d(), {
         "precipitation_intensity": precipitation_intensity,
         "snow_fraction": get_snow_fraction(),
+        "snow_change_seconds": snow_change_seconds,
         "air_temperature": get_air_temperature_celsius(),
         "time_scale": weather_time_scale,
         "snow_accumulation_hours": snow_accumulation_hours,

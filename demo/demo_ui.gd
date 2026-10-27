@@ -28,7 +28,7 @@ func _ready() -> void:
     box.add_child(from_temperature)
     _snow_row = _add_slider(box, "Snow share", 0.0, 1.0, 0.01, _weather.precipitation_snow,
         func(v: float) -> void: _weather.precipitation_snow = v)
-    _temperature_row = _add_slider(box, "Temperature °C", -50.0, 55.0, 0.1, _weather.get_air_temperature_celsius(),
+    _temperature_row = _add_slider(box, "Temperature °C", -40.0, 40.0, 0.1, _weather.get_air_temperature_celsius(),
         func(v: float) -> void: _weather.set_air_temperature_celsius(v))
     _add_slider(box, "Wind m/s", 0.0, 20.0, 0.1, _weather.global_wind_speed,
         func(v: float) -> void: _weather.global_wind_speed = v)
@@ -68,7 +68,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
     var seasons := ["winter", "spring", "summer", "autumn"]
     _readout.text = "falling: %d%% snow, wind %.1f m/s   ground: snow %d%%, wet %d%%   season: %s" % [
-        roundi(_weather.get_snow_fraction() * 100.0),
+        roundi(_weather.get_falling_snow_fraction() * 100.0),
         WeatherServer.get_final_wind_speed(_weather.get_world_3d()),
         roundi(_weather.snow_cover * 100.0),
         roundi(_weather.wetness * 100.0),
@@ -106,7 +106,7 @@ func _add_slider(parent: Control, text: String, min_value: float, max_value: flo
     slider.step = step
     slider.exp_edit = exponential
     slider.value = value
-    slider.custom_minimum_size.x = 180
+    slider.custom_minimum_size.x = 300
     slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     row.add_child(slider)
     var number := Label.new()

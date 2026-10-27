@@ -63,7 +63,12 @@ static var _global_wind_gust_size: float = 40.0
 static func _make_default_weather_state() -> Dictionary:
     return {
         "precipitation_intensity": 0.0,
+        # what is falling now, following snow_target (what the temperature makes of it) over
+        # snow_change_seconds of the world's time, so sleet comes on as the air warms instead of at once
         "snow_fraction": 0.0,
+        "snow_target": 0.0,
+        "snow_change_seconds": 60.0,
+        "snow_settled": false,
         "air_temperature": 10.0,
         "cloud_density": 0.0,
         "cloud_overcast_intensity": 0.0,
@@ -270,13 +275,19 @@ static func configure_weather_state(world_3d: World3D, settings: Dictionary) -> 
 
     if settings.has("air_temperature"):
         state["air_temperature"] = float(settings["air_temperature"])
-    for key in ["time_scale", "snow_melt_rate"]:
+    if settings.has("snow_fraction"):
+        state["snow_target"] = clampf(float(settings["snow_fraction"]), 0.0, 1.0)
+        # the weather a scene starts with falls as it is set, not coming on from rain
+        if not bool(state.get("snow_settled", false)):
+            state["snow_fraction"] = state["snow_target"]
+            state["snow_settled"] = true
+    for key in ["time_scale", "snow_melt_rate", "snow_change_seconds"]:
         if settings.has(key):
             state[key] = maxf(float(settings[key]), 0.0)
     for key in ["snow_accumulation_hours", "wetting_hours", "drying_hours"]:
         if settings.has(key):
             state[key] = maxf(float(settings[key]), 0.001)
-    for key in ["precipitation_intensity", "snow_fraction", "cloud_density", "cloud_overcast_intensity", "storm_intensity",
+    for key in ["precipitation_intensity", "cloud_density", "cloud_overcast_intensity", "storm_intensity",
             "storm_fog_intensity", "sheltered_volumetric_emission_scale"]:
         if settings.has(key):
             state[key] = clampf(float(settings[key]), 0.0, 1.0)
@@ -321,7 +332,9 @@ static func update_weather_state(world_3d: World3D, delta: float) -> void:
     _refresh_weather_state(world_3d, state)
     if delta > 0.0:
         state["wind_time"] = float(state.get("wind_time", 0.0)) + delta * _get_weather_controlled_wind_speed_for_state(state, 1.0)
-        _advance_ground(state, delta * float(state.get("time_scale", 1.0)))
+        var world_seconds := delta * float(state.get("time_scale", 1.0))
+        _advance_snow_fraction(state, world_seconds)
+        _advance_ground(state, world_seconds)
     _store_weather_state(world_3d, state)
     _apply_weather_controlled_wind(world_3d)
     _apply_ground_globals(state)
@@ -336,6 +349,18 @@ static func set_ground_state(world_3d: World3D, snow_cover: float, wetness: floa
     state["wetness"] = clampf(wetness, 0.0, 1.0)
     _store_weather_state(world_3d, state)
     _apply_ground_globals(state)
+
+
+## The falling snow's share comes round to the target over world_seconds
+static func _advance_snow_fraction(state: Dictionary, world_seconds: float) -> void:
+    var target := float(state.get("snow_target", 0.0))
+    var snow := float(state.get("snow_fraction", 0.0))
+    var change_seconds := float(state.get("snow_change_seconds", 60.0))
+    if change_seconds <= 0.0 or absf(target - snow) < 0.001:
+        snow = target
+    else:
+        snow = lerpf(snow, target, 1.0 - exp(-world_seconds / change_seconds))
+    state["snow_fraction"] = snow
 
 
 ## world_seconds of the weather on the ground: the snow settles below freezing (a wet one hardly
