@@ -361,7 +361,7 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
         if not _syncing_ground:
             _push_ground_state()
 ## World hours a heavy snowfall takes to cover the ground
-@export_range(0.05, 48.0, 0.05, "suffix:h") var snow_accumulation_hours: float = 1.0:
+@export_range(0.05, 48.0, 0.05, "suffix:h") var snow_accumulation_hours: float = 0.5:
     set(value):
         snow_accumulation_hours = value
         _weather_input_changed()

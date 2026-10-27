@@ -87,7 +87,7 @@ static func _make_default_weather_state() -> Dictionary:
         "time_scale": 1.0,
         "snow_cover": 0.0,
         "wetness": 0.0,
-        "snow_accumulation_hours": 1.0,
+        "snow_accumulation_hours": 0.5,
         "snow_melt_rate": 0.05,
         "wetting_hours": 0.25,
         "drying_hours": 3.0,
@@ -354,7 +354,7 @@ static func _advance_ground(state: Dictionary, world_seconds: float) -> void:
     var wetness := float(state.get("wetness", 0.0))
 
     var settling := 1.0 - clampf((temperature - 1.0) / 2.0, 0.0, 1.0)
-    cover += snowfall * settling * hours / float(state.get("snow_accumulation_hours", 1.0))
+    cover += snowfall * settling * hours / float(state.get("snow_accumulation_hours", 0.5))
     var melt := 0.0
     if temperature > 0.0:
         melt = minf(cover, hours * float(state.get("snow_melt_rate", 0.05)) * temperature * (1.0 + rainfall * 2.0))

@@ -54,9 +54,12 @@ float gnd_weather_snow(vec3 world_normal, vec3 world_position) {
 	patches += gnd_weather_noise(p) * 0.3;
 	p = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p * 2.01 + 3.7;
 	patches += gnd_weather_noise(p) * 0.15;
-	// a thin cover lies in patches, a full one everywhere
+	// the first snow dusts everything evenly, the ground showing through, and lies thicker in
+	// patches that grow and run together into a full cover: thin, it was a few white blots on bare
+	// ground
+	float dusting = smoothstep(0.0, 0.35, cover) * mix(0.45, 0.65, patches);
 	float lying = smoothstep(1.0 - cover * 1.4, 1.0 - cover * 1.4 + 0.35, patches);
-	return facing_up * lying;
+	return facing_up * max(dusting, lying);
 }
 
 void gnd_weather_surface(inout vec3 albedo, inout float roughness, vec3 world_normal, vec3 world_position) {
