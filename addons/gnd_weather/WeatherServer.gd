@@ -77,7 +77,7 @@ static func _make_default_weather_state() -> Dictionary:
         # snow_change_seconds of the world's time, so sleet comes on as the air warms instead of at once
         "snow_fraction": 0.0,
         "snow_target": 0.0,
-        "snow_change_seconds": 60.0,
+        "snow_change_seconds": 3.0,
         "snow_settled": false,
         "air_temperature": 10.0,
         "cloud_density": 0.0,
@@ -383,7 +383,7 @@ static func set_ground_state(world_3d: World3D, ground: Dictionary) -> void:
 static func _advance_snow_fraction(state: Dictionary, world_seconds: float) -> void:
     var target := float(state.get("snow_target", 0.0))
     var snow := float(state.get("snow_fraction", 0.0))
-    var change_seconds := float(state.get("snow_change_seconds", 60.0))
+    var change_seconds := float(state.get("snow_change_seconds", 3.0))
     if change_seconds <= 0.0 or absf(target - snow) < 0.001:
         snow = target
     else:

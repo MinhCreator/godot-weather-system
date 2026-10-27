@@ -91,9 +91,9 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
     set(value):
         rain_temperature_min = value
         _weather_input_changed()
-## World seconds the falling snow's share takes to follow a change (most of the way), so the snow
-## turns to sleet and the sleet to rain as the air warms instead of at once; 0 at once
-@export_range(0.0, 600.0, 1.0, "suffix:s") var snow_change_seconds: float = 60.0:
+## World seconds the falling snow's share takes to follow a change (most of the way), so a jump of
+## the temperature does not switch the snow to rain in a frame; 0 at once
+@export_range(0.0, 600.0, 0.1, "suffix:s") var snow_change_seconds: float = 3.0:
     set(value):
         snow_change_seconds = maxf(value, 0.0)
         _weather_input_changed()
