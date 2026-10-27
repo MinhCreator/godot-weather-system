@@ -68,8 +68,9 @@ void fragment() {
 much of the standing water the surface holds: a platform's or a pavement's paving 1, a soil 0.3 or
 so, a track's ballast that lets it through 0 (`gnd_weather_surface()` takes 0.5). The water's
 mirror needs something to reflect: screen-space reflections (`Environment.ssr_enabled`) or
-reflection probes. Set the water's level face, ringed by the rain's drops, as the normal with
-`gnd_weather_water_normal(world_normal, world_position, puddling)` in `fragment()`.
+reflection probes. Set the water's level face, ringed by the rain's drops, and the holes a rain
+bores in a soaked snow as the normal with
+`gnd_weather_surface_normal(world_normal, world_position, puddling)` in `fragment()`.
 
 Under a shelter (a `PrecipitationVolume` keeping the precipitation out, the four nearest) the
 surfaces stay dry and clear of snow, all but the windward side a slanting rain or a blowing snow
