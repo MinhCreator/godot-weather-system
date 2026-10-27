@@ -8,3 +8,4 @@ shader = ExtResource("1_pkk0l")
 shader_parameter/base_color = Color(0.55, 0.54, 0.52, 1)
 shader_parameter/variation = 0.15
 shader_parameter/roughness_value = 0.8
+shader_parameter/puddling = 1.0

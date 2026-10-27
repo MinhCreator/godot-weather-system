@@ -8,3 +8,4 @@ shader = ExtResource("1_npvlv")
 shader_parameter/base_color = Color(0.36, 0.34, 0.31, 1)
 shader_parameter/variation = 0.5
 shader_parameter/roughness_value = 0.95
+shader_parameter/puddling = 0.0

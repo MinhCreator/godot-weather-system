@@ -25,7 +25,9 @@ uniform float gust_strength : hint_range(0.0, 20.0) = 0.0;
 uniform float gust_scale : hint_range(2.0, 200.0) = 25.0;
 // how far the wind's eddies whirl a drop about, in metres
 uniform float turbulence : hint_range(0.0, 5.0) = 0.0;
-const float RAIN_GUST_SHARE = 0.35;
+const float RAIN_GUST_SHARE = 0.6;
+// the drops follow the local turbulence's swirls about half as far as the snow does, heavier
+const float RAIN_SWIRL_SHARE = 1.0;
 
 // the way the rain falls (WeatherNode), for what a roof shelters
 uniform vec3 fall_direction = vec3(0.0, -1.0, 0.0);
@@ -52,7 +54,8 @@ void vertex() {
 	VERTEX.z += offset_z;
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 gust = gnd_wind_gust(world_position.xz, wind, gust_strength * RAIN_GUST_SHARE, gust_scale, TIME)
-		+ gnd_wind_eddy(instance_custom_data.a + cycle * 0.137, variation, turbulence * RAIN_GUST_SHARE, TIME);
+		+ gnd_wind_eddy(instance_custom_data.a + cycle * 0.137, variation, turbulence * RAIN_GUST_SHARE, TIME)
+		+ gnd_wind_swirl(world_position, wind, turbulence * RAIN_SWIRL_SHARE, 6.0, TIME);
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * gust;
 	world_position += gust;
 }

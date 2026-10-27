@@ -60,6 +60,10 @@ gnd_wetness={
 "type": "float",
 "value": 0.0
 }
+gnd_puddles={
+"type": "float",
+"value": 0.0
+}
 gnd_air_temperature={
 "type": "float",
 "value": 10.0

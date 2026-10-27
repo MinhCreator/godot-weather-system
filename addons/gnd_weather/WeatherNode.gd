@@ -14,6 +14,8 @@ signal season_changed(season: WeatherServer.Season)
 
 const RAIN_STREAK_SHADER := preload("./precipitation_rain.gdshader")
 const SNOW_SHADER := preload("./precipitation_snow.gdshader")
+## How fast a rain's drops fall, in metres a second (2 - 3 mm drops, a heavy rain's)
+const RAIN_DROP_FALL_SPEED := 7.5
 const NEAR_FIELD_NAME := "RainNear"
 const MID_FIELD_NAME := "RainMid"
 const SNOW_NEAR_FIELD_NAME := "SnowNear"
@@ -193,8 +195,9 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
         if is_inside_tree():
             _push_weather_server_settings()
             _apply_weather_state(true)
-## How much the wind slants the rain
-@export_range(0.0, 1.0, 0.01) var wind_influence: float = 0.35
+## How much of the wind's speed the drops are carried at: falling some 7.5 m/s, they slant as far as
+## the wind blows them - 45 degrees in a 7.5 m/s wind, 65 in an 18 m/s gale
+@export_range(0.0, 1.0, 0.01) var wind_influence: float = 1.0
 
 @export_group("Precipitation")
 ## How far above the camera the layers of precipitation are centred
@@ -318,6 +321,8 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
 ## How much a falling snow fogs the view (the Skydome's fog, or the Environment's without one): 0
 ## not at all, 1 a heavy snowfall all but hides the world
 @export_range(0.0, 1.0, 0.01) var fog_snow_affect: float = 0.5
+## How much a downpour greys the distance out, as fog_snow_affect; a light rain hardly does
+@export_range(0.0, 1.0, 0.01) var fog_rain_affect: float = 0.5
 ## Seconds the haze of a snowfall takes to gather most of the way, or to lift
 @export_range(0.0, 300.0, 0.1, "suffix:s") var fog_snow_seconds: float = 30.0
 ## The far snow, a box of 60 m about the camera, which makes a heavy snow thicken into the distance
@@ -404,15 +409,30 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
     set(value):
         snow_drift_hours = maxf(value, 0.05)
         _weather_input_changed()
-## World hours a heavy rain takes to soak the ground
-@export_range(0.01, 12.0, 0.01, "suffix:h") var wetting_hours: float = 0.25:
+## The water standing in the hollows, in millimetres over the ground: the puddles, full from some
+## 5 mm (WeatherServer.PUDDLES_FULL_MM); the weather changes it
+@export_range(0.0, 15.0, 0.01, "suffix:mm") var standing_water: float = 0.0:
     set(value):
-        wetting_hours = value
+        standing_water = clampf(value, 0.0, WeatherServer.STANDING_WATER_MAX_MM)
+        if not _syncing_ground:
+            _push_ground_state({"standing_water": standing_water})
+## The rain a full precipitation_intensity brings, in millimetres an hour: a downpour's 50 (heavy
+## rain is 8 and more, violent 50); it goes as the square of the intensity, so 0.5 is some 12 and a
+## light 0.2 is 2, which the ground soaks up without a puddle
+@export_range(0.0, 200.0, 0.1, "suffix:mm/h") var rain_mm_per_hour: float = 50.0:
+    set(value):
+        rain_mm_per_hour = maxf(value, 0.0)
         _weather_input_changed()
-## World hours the soaked ground takes to dry at about 10 degrees
-@export_range(0.1, 72.0, 0.1, "suffix:h") var drying_hours: float = 3.0:
+## The water that dries off the surfaces and the puddles in a world hour at some 10 degrees,
+## faster the warmer
+@export_range(0.0, 5.0, 0.01, "suffix:mm/h") var drying_mm_per_hour: float = 0.3:
     set(value):
-        drying_hours = value
+        drying_mm_per_hour = maxf(value, 0.0)
+        _weather_input_changed()
+## The standing water the ground soaks up in a world hour (a tenth of it frozen)
+@export_range(0.0, 50.0, 0.1, "suffix:mm/h") var drainage_mm_per_hour: float = 2.0:
+    set(value):
+        drainage_mm_per_hour = maxf(value, 0.0)
         _weather_input_changed()
 
 @export_group("Storm")
@@ -534,7 +554,7 @@ func _ready() -> void:
     _refresh_environment_cache()
     _lightning_rng.randomize()
     _push_weather_server_settings()
-    var ground := {"snow_depth": snow_depth, "snow_drift": snow_drift, "wetness": wetness}
+    var ground := {"snow_depth": snow_depth, "snow_drift": snow_drift, "wetness": wetness, "standing_water": standing_water}
     # a scene saved with the cover alone
     if snow_depth < snow_cover * WeatherServer.SNOW_COVER_DEPTH:
         ground["snow_cover"] = snow_cover
@@ -825,8 +845,9 @@ func _push_weather_server_settings() -> void:
         "snow_melt_rate": snow_melt_rate,
         "snow_drift_wind_speed": snow_drift_wind_speed,
         "snow_drift_hours": snow_drift_hours,
-        "wetting_hours": wetting_hours,
-        "drying_hours": drying_hours,
+        "rain_mm_per_hour": rain_mm_per_hour,
+        "drying_mm_per_hour": drying_mm_per_hour,
+        "drainage_mm_per_hour": drainage_mm_per_hour,
         "cloud_density": cloud_density,
         "cloud_overcast_intensity": cloud_overcast_intensity,
         "storm_intensity": storm_intensity,
@@ -870,6 +891,7 @@ func _apply_weather_state_snapshot(state: Dictionary) -> void:
     snow_cover = float(state.get("snow_cover", snow_cover))
     snow_drift = float(state.get("snow_drift", snow_drift))
     wetness = float(state.get("wetness", wetness))
+    standing_water = float(state.get("standing_water", standing_water))
     _syncing_ground = false
     _current_storm_factor = clampf(float(state.get("storm_factor", 0.0)), 0.0, 1.0)
     _current_shelter_factor = clampf(float(state.get("shelter_factor", 0.0)), 0.0, 1.0)
@@ -1204,18 +1226,26 @@ func _update_rain_layer(
         return
     var is_mid := mesh.is_mid()
     var layer_intensity: float = _get_layer_intensity(rain_intensity, is_mid)
-    var card_height: float = _get_precipitation_field_card_height(extents, layer_intensity, is_mid)
+    # a slanting rain's cards are longer, to reach as far down, and start upwind, so the drops come
+    # down past the camera rather than a gale's width downwind of it
+    var steepness := clampf(-fall_direction.normalized().y, 0.25, 1.0)
+    var upright_height: float = _get_precipitation_field_card_height(extents, layer_intensity, is_mid)
+    var card_height: float = upright_height / steepness
     var travel_distance: float = _get_precipitation_field_travel_distance(card_height, rain_intensity)
-    var spacing: float = _get_precipitation_field_spacing(base_spacing, camera)
+    # a downpour is many more drops, not only brighter ones: some 2.8 times as many at the full
+    var spacing: float = _get_precipitation_field_spacing(base_spacing * lerpf(1.0, 0.6, rain_intensity * rain_intensity), camera)
     var view_origin := camera.global_position
+    var center_y := _get_precipitation_field_center_y(view_origin.y, upright_height)
+    var slant := Vector3(fall_direction.x, 0.0, fall_direction.z) / steepness
+    var field_origin := view_origin - slant * (center_y - view_origin.y)
     var field_state: Dictionary = mesh.get_field_state(
         get_world_3d(),
         get_instance_id(),
         camera,
         camera.global_transform,
-        view_origin,
+        field_origin,
         view_origin.y + 1.0,
-        _get_precipitation_field_center_y(view_origin.y, card_height),
+        center_y,
         base_strength,
         extents,
         spacing,
@@ -1227,6 +1257,8 @@ func _update_rain_layer(
         mesh.clear()
         return
     _update_rain_layer_visuals(mesh, rain_intensity, layer_intensity, speed_multiplier, card_height, extents, spacing)
+    # the streaks as long as on an upright card, not stretched with it
+    mesh.set_shader_parameter(&"streak_length_scale", lerpf(0.001, 1.0, pow(clampf(rain_intensity, 0.0, 1.0), 2.1)) * steepness)
     mesh.fill(field_state, global_position, card_basis)
 
 
@@ -1415,23 +1447,12 @@ func _smooth_factor(value: float, start: float, end: float) -> float:
     return t * t * (3.0 - 2.0 * t)
 
 
-func _get_rain_direction(wind_speed_value: float, rain_intensity: float) -> Vector3:
+## The way the drops fall: down at their own speed, sideways at the wind's (they take it up within
+## a few metres of falling); it used to stop at some 18 degrees, a drizzle's slant in a gale
+func _get_rain_direction(wind_speed_value: float, _rain_intensity: float) -> Vector3:
     var wind_dir := _get_wind_direction()
-    var wind_tilt := maxf(wind_speed_value * wind_influence, 0.0)
-    var rain_tilt_factor := _get_rain_tilt_factor(rain_intensity)
-    var lateral_strength := minf(
-        pow(wind_tilt, 1.1) * lerpf(0.05, 0.14, rain_tilt_factor),
-        0.32
-    )
+    var lateral_strength := maxf(wind_speed_value * wind_influence, 0.0) / RAIN_DROP_FALL_SPEED
     return Vector3(wind_dir.x * lateral_strength, -1.0, wind_dir.y * lateral_strength).normalized()
-
-
-func _get_rain_tilt_factor(rain_intensity: float) -> float:
-    var timing_intensity := clampf(rain_intensity, 0.0, 1.0)
-    if timing_intensity <= 0.5:
-        return 0.0
-    var remapped_t := (timing_intensity - 0.5) / 0.5
-    return pow(clampf(remapped_t, 0.0, 1.0), 2.4)
 
 
 func _get_layer_intensity(intensity: float, is_mid_layer: bool) -> float:
@@ -1559,15 +1580,19 @@ func get_wind_eddy_strength() -> float:
     return global_wind_turbulence * clampf(_get_steady_wind_speed() / 6.0, 0.05, 2.0) * 0.35
 
 
-## How much a heavy snow takes the view away (0 - 1), as it is now
-func get_snow_haze() -> float:
+## How much a heavy snow or a downpour takes the view away (0 - 1), as it is now
+func get_precipitation_haze() -> float:
     return _snow_haze
 
 
-## The haze the snowfall makes once it has gathered
+## The haze the snowfall and the rain make once it has gathered: a snow's flakes hide more than
+## a rain's drops, which grey out the distance in a downpour only
 func _get_snow_haze_target() -> float:
     var snowfall := _current_global_precipitation * _current_snow_fraction
-    return clampf(pow(snowfall, 1.5) * 0.75 * fog_snow_affect, 0.0, 1.0)
+    var rainfall := _current_global_precipitation * (1.0 - _current_snow_fraction)
+    var snow_haze := clampf(pow(snowfall, 1.5) * 0.75 * fog_snow_affect, 0.0, 1.0)
+    var rain_haze := clampf(pow(rainfall, 2.0) * 0.5 * fog_rain_affect, 0.0, 1.0)
+    return 1.0 - (1.0 - snow_haze) * (1.0 - rain_haze)
 
 
 ## The haze gathers and lifts over fog_snow_seconds: it followed the snowfall at once, so a
@@ -1587,7 +1612,7 @@ func _apply_environment_snow_fog() -> void:
     var environment := _get_environment()
     if environment == null:
         return
-    var haze := get_snow_haze()
+    var haze := get_precipitation_haze()
     if not _environment_fog_saved:
         if haze <= 0.0001:
             return
@@ -1630,7 +1655,7 @@ func _push_weather_state(force: bool = false) -> void:
     #skydome.cloud_overcast_intensity = current_cloud_overcast_intensity
     #skydome.cloud_shadow_intensity = current_cloud_shadow_intensity
     # the storm's fog and the snow's haze together
-    skydome.fog_density = 1.0 - (1.0 - current_fog_intensity) * (1.0 - get_snow_haze())
+    skydome.fog_density = 1.0 - (1.0 - current_fog_intensity) * (1.0 - get_precipitation_haze())
     #skydome.local_emission_scale = local_emission_scale
     skydome.lightning_flash = _current_lightning_flash
     # storm clouds - only in a Skydome new enough to have them

@@ -18,6 +18,8 @@
 
 global uniform float gnd_snow_cover;
 global uniform float gnd_wetness;
+// how full the hollows are of standing water: 1 to the brim, up to 3 flooding over
+global uniform float gnd_puddles;
 global uniform float gnd_air_temperature;
 // how deep the snow lies on the average, in metres; how far the wind has drifted it (0 - 1) and the
 // way it blew it (an angle on the ground plane, x towards z, in radians)
@@ -153,13 +155,56 @@ vec3 gnd_weather_snow_normal(vec3 world_normal, vec3 world_position) {
 	return normalize(world_normal - vec3(dx, 0.0, dz) / e);
 }
 
-void gnd_weather_surface(inout vec3 albedo, inout float roughness, vec3 world_normal, vec3 world_position) {
+// How deep a point lies in the ground's hollows (0 - 1, 1 the deepest): a lumpy surface a few
+// metres across with dips a span across in it, where the water gathers. A ground's material can
+// sink its surface by it (the demo's does) so the puddles lie in its dips
+float gnd_weather_hollows(vec2 world_xz) {
+	vec2 p = world_xz * 0.32;
+	float hollows = gnd_weather_noise(p) * 0.55;
+	p = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p * 2.07 + 7.3;
+	hollows += gnd_weather_noise(p) * 0.3;
+	p = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p * 2.3 + 1.9;
+	hollows += gnd_weather_noise(p) * 0.15;
+	return hollows;
+}
+
+// How much water stands on a surface facing up (0 - 1): first in its deepest hollows, spreading as
+// they fill and over them as it floods (gnd_puddles past 1), with a sharp shore; puddling - how much
+// of it the surface holds (a paving or a platform 1, a soil that soaks it up 0.3 or so, a track's
+// ballast that lets it through 0)
+float gnd_weather_standing_water(vec3 world_normal, vec3 world_position, float puddling) {
+	float level = clamp(gnd_puddles, 0.0, 3.0) * clamp(puddling, 0.0, 1.0);
+	if (level <= 0.001) {
+		return 0.0;
+	}
+	float flat_up = smoothstep(0.85, 0.97, normalize(world_normal).y);
+	float shore = 1.0 - level * 0.6;
+	return flat_up * smoothstep(shore, shore + 0.04, gnd_weather_hollows(world_position.xz));
+}
+
+// The normal where water stands, world space: the water's level face, not the ground's under it
+vec3 gnd_weather_water_normal(vec3 world_normal, vec3 world_position, float puddling) {
+	return normalize(mix(world_normal, vec3(0.0, 1.0, 0.0), gnd_weather_standing_water(world_normal, world_position, puddling)));
+}
+
+// The weather on a surface: the snow, the wet and the water standing on it (puddling, as for
+// gnd_weather_standing_water())
+void gnd_weather_surface_puddled(inout vec3 albedo, inout float roughness, vec3 world_normal, vec3 world_position, float puddling) {
 	// wet: darker (the water fills the pores) and glossier
 	float wet = clamp(gnd_wetness, 0.0, 1.0);
 	albedo *= mix(1.0, 0.62, wet);
 	roughness = mix(roughness, min(roughness, 0.18), wet * 0.85);
+	// standing water: a mirror over a darker ground, ice in a frost
+	float water = gnd_weather_standing_water(world_normal, world_position, puddling);
+	float ice = smoothstep(0.5, -1.0, gnd_air_temperature);
+	albedo *= mix(1.0, mix(0.45, 0.8, ice), water);
+	roughness = mix(roughness, mix(0.02, 0.1, ice), water);
 
 	float snow = gnd_weather_snow(world_normal, world_position);
 	albedo = mix(albedo, GND_SNOW_ALBEDO, snow);
 	roughness = mix(roughness, 0.75, snow);
+}
+
+void gnd_weather_surface(inout vec3 albedo, inout float roughness, vec3 world_normal, vec3 world_position) {
+	gnd_weather_surface_puddled(albedo, roughness, world_normal, world_position, 0.5);
 }

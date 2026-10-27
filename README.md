@@ -12,12 +12,16 @@ there is one, and works without it.
   the air temperature (`snow_from_temperature`, °C or °F): snow below `snow_temperature_max`
   (-0.5 °C), rain above `rain_temperature_min` (+3.5 °C), sleet between them, the one turning to
   the other over `snow_change_seconds` (3) of the world's time
-* a heavy snow that hides the world (`fog_snow_affect`), and a blizzard in a gusty wind
+* a heavy snow that hides the world (`fog_snow_affect`), a downpour that greys the distance out
+  (`fog_rain_affect`), and a blizzard in a gusty wind
+* a rain that slants as far as the wind carries it (falling 7.5 m/s: 45 degrees in a 7.5 m/s wind,
+  65 in an 18 m/s gale), and pours at the full intensity: 50 mm an hour, many more drops
 * the wind: direction, speed in m/s, gusts sweeping across the scene and swirls of local turbulence,
   for the rain, the snow and the vegetation alike
 * snow lying deeper and deeper over the world's time and melting in a thaw, blown into drifts
-  across the wind in a frost, and the ground wetting and drying, for the scene's own materials
-* puddles that ripple in the rain, dry up, freeze and go under the snow
+  across the wind in a frost, and the rain in millimetres of water: wetting the surfaces, filling
+  their hollows, soaking away and drying, for the scene's own materials
+* puddles that ripple in the rain, dry up, freeze and go under the snow, and reflect
 * `PrecipitationVolume`s - shelters, vehicle cabs - that keep it out, letting a slanting one in from
   the windward side
 * lightning and thunder in a storm, storm clouds ahead of it (`cloud_storminess`)
@@ -33,7 +37,8 @@ there is one, and works without it.
 4. Set the weather: the **Weather** group (`precipitation_intensity`, `precipitation_snow` or
    `snow_from_temperature` with `air_temperature`, clouds, storm), the **Wind** group, the
    **Season** group (`latitude`, `set_date()`) and the **Ground** group (`weather_time_scale` - the
-   game's time scale - and a scenario's starting `snow_depth`, `snow_drift` and `wetness`).
+   game's time scale - and a scenario's starting `snow_depth`, `snow_drift`, `wetness` and
+   `standing_water`).
 
 The `demo/` project shows all of it, with a panel of the inputs.
 
@@ -52,12 +57,18 @@ void fragment() {
 	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	vec3 world_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// the snow lying on what faces up (dusting, then patches, then a full cover), the wet darker
-	// and glossier
+	// and glossier, the water standing in the hollows a mirror
 	gnd_weather_surface(albedo, roughness, world_normal, world_position);
 	ALBEDO = albedo;
 	ROUGHNESS = roughness;
 }
 ```
+
+`gnd_weather_surface_puddled(albedo, roughness, world_normal, world_position, puddling)` says how
+much of the standing water the surface holds: a platform's or a pavement's paving 1, a soil 0.3 or
+so, a track's ballast that lets it through 0 (`gnd_weather_surface()` takes 0.5). The water's
+mirror needs something to reflect: screen-space reflections (`Environment.ssr_enabled`) or
+reflection probes.
 
 A dense mesh - a terrain - can heap the snow up as well:
 
@@ -81,18 +92,28 @@ drifts some 8 m apart across its way - a long slope up from the windward side, a
 scoured thin between them - within `snow_drift_hours` (1) for a wind 6 m/s stronger, faster by the
 cube of its speed; a snow falling in still air covers them over.
 
+The rain is water in millimetres: `rain_mm_per_hour` (50) at the full intensity, as its square (a
+heavy 0.5 is some 12, a light 0.2 is 2). The first millimetre, and the melt's water, wet the
+surfaces through (`wetness` 1) - a downpour in a minute; the rest runs into the hollows, the
+puddles, full from 5 mm (`standing_water`). The ground soaks them up `drainage_mm_per_hour` (2: a
+light rain makes no puddles, a frozen ground hardly drinks), and the water dries off
+`drying_mm_per_hour` (0.3, faster the warmer).
+
 The ground's state is in the shader globals `gnd_snow_depth` (m), `gnd_snow_cover`, `gnd_snow_drift`,
-`gnd_wetness` (0 - 1), `gnd_snow_drift_angle` (the way the wind drifted it, x towards z, radians)
-and `gnd_air_temperature` (°C), for shaders of your own, and in `WeatherServer.get_weather_state()`.
-`WeatherServer.set_ground_state(world, {"snow_depth": ..., "snow_drift": ..., "wetness": ...})`
-sets it, as the node's properties do.
+`gnd_wetness`, `gnd_puddles` (0 - 1), `gnd_snow_drift_angle` (the way the wind drifted it, x towards
+z, radians) and `gnd_air_temperature` (°C), for shaders of your own, and in
+`WeatherServer.get_weather_state()`. `WeatherServer.set_ground_state(world, {"snow_depth": ...,
+"snow_drift": ..., "wetness": ..., "standing_water": ...})` sets it, as the node's properties do.
 
 ## Puddles
 
-`PuddleSurface3D`: a `mesh` (a plane) and a `mask_texture` whose alpha is the puddle's depth. It
-ripples with the rain's share of the precipitation where it lies (a shelter over it keeps the
-ripples off), shrinks to its deepest part as the ground dries, freezes to a still sheet below 0 °C
-and goes under the snow.
+`PuddleSurface3D`: a `mesh` (a plane) and a `mask_texture` whose alpha is the puddle's depth - a
+round gradient will do: its shore wanders and its bottom is uneven (`shore_irregularity`,
+`shore_scale`), each puddle its own, so it dries into a few smaller ones. It fills with the standing
+water, ripples with the rain's share of the precipitation where it lies (a shelter over it keeps the
+ripples off), freezes to a still sheet below 0 °C and goes under the snow. It is opaque, so the
+screen-space reflections take it in (it no longer refracts what is under it:
+`refraction_strength` and `refraction_mix` are gone).
 
 ## Shelters
 
