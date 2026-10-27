@@ -272,6 +272,19 @@ static func get_precipitation_exclusion_volumes(world_3d: World3D, max_count: in
     return exclusion_volumes
 
 
+## The shelters over the ground, the nearest max_count: the volumes keeping the precipitation out
+## that shelter it (PrecipitationVolume.shelters_ground)
+static func get_ground_shelters(world_3d: World3D, max_count: int) -> Array:
+    var shelters: Array = []
+    for volume in _get_active_precipitation_volumes(world_3d):
+        if shelters.size() >= max_count:
+            break
+        var precipitation_volume := volume as PrecipitationVolume
+        if precipitation_volume.get_precipitation_delta() <= -1.0 and precipitation_volume.shelters_ground:
+            shelters.append(volume)
+    return shelters
+
+
 static func mark_precipitation_volumes_changed(world_3d: World3D) -> void:
     _notify_precipitation_volumes_changed(world_3d)
 

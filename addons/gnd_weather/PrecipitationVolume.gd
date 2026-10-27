@@ -41,6 +41,10 @@ enum VolumeShape {
         lightning_multiplier = next_value
         _notify_weather_server_changed()
 
+## Keeps the ground under it dry and clear of snow, as a roof does (precipitation_delta -1); off for
+## what moves over the ground - a vehicle's cab - whose shelter would travel with it
+@export var shelters_ground: bool = true
+
 @export_group("Volume")
 @export var shape: VolumeShape = VolumeShape.BOX:
     set(value):

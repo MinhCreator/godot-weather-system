@@ -1157,7 +1157,7 @@ func _push_precipitation_exclusion_volumes() -> void:
 ## each roof the way the rain and the snow fell, over the world's time
 func _push_ground_shelters(delta: float) -> void:
     var world_3d := get_world_3d()
-    var volumes := WeatherServer.get_precipitation_exclusion_volumes(world_3d, WeatherServer.MAX_GROUND_SHELTERS)
+    var volumes := WeatherServer.get_ground_shelters(world_3d, WeatherServer.MAX_GROUND_SHELTERS)
     _shelter_map_seconds += delta
     if _shelter_map_seconds < SHELTER_MAP_INTERVAL:
         return
