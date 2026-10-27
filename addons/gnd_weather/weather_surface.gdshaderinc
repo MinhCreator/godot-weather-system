@@ -154,9 +154,9 @@ float gnd_weather_rain_wear() {
 // deepest at its middle), yz - the slope of the cup's side (x, z), per metre of its depth. Gone where
 // a pixel is wider than they are (fragment() only), for gnd_weather_rain_wear() to grey the snow
 // as they would. On the slush thrown up about a hole x is below 0
-vec3 gnd_weather_rain_pits(vec2 world_xz) {
+vec3 gnd_weather_rain_pits_at(vec2 world_xz, float footprint) {
 	float wear = gnd_weather_rain_wear();
-	float faded = 1.0 - smoothstep(0.01, 0.04, length(fwidth(world_xz)));
+	float faded = 1.0 - smoothstep(0.01, 0.04, footprint);
 	if (wear <= 0.01 || faded <= 0.0) {
 		return vec3(0.0);
 	}
@@ -196,8 +196,15 @@ vec3 gnd_weather_rain_pits(vec2 world_xz) {
 	return pit * faded;
 }
 
+vec3 gnd_weather_rain_pits(vec2 world_xz) {
+	return gnd_weather_rain_pits_at(world_xz, length(fwidth(world_xz)));
+}
+
 // How much snow lies on a surface (0 - 1): on what faces up, in patches while the cover is thin
 float gnd_weather_snow(vec3 world_normal, vec3 world_position) {
+	if (gnd_snow_depth <= 0.0001) {
+		return 0.0;
+	}
 	// thin here where the wind has scoured it, deeper where it has heaped it up
 	// and under a roof as much as has blown in under it
 	float depth = gnd_snow_depth * gnd_weather_shelter_exposure(world_position).g;
@@ -292,10 +299,11 @@ float gnd_weather_standing_water(vec3 world_normal, vec3 world_position, float p
 
 // The rain's rings on the standing water: the slope (x, z) they give its face. Drops land in cells
 // a span or so across, as many of them as hard as it rains, each spreading a ring that fades
-vec2 gnd_weather_rain_ripples(vec2 world_xz) {
+// footprint - how wide a pixel is there (length(fwidth(world_xz)))
+vec2 gnd_weather_rain_ripples_at(vec2 world_xz, float footprint) {
 	float rain = clamp(gnd_rain, 0.0, 1.0);
-	// gone where a pixel is wider than the rings, which sparkled in the distance (fragment() only)
-	float faded = 1.0 - smoothstep(0.015, 0.06, length(fwidth(world_xz)));
+	// gone where a pixel is wider than the rings, which sparkled in the distance
+	float faded = 1.0 - smoothstep(0.015, 0.06, footprint);
 	if (rain <= 0.01 || faded <= 0.0) {
 		return vec2(0.0);
 	}
@@ -322,6 +330,11 @@ vec2 gnd_weather_rain_ripples(vec2 world_xz) {
 		}
 	}
 	return slope * 0.25 * faded;
+}
+
+// (fragment() only)
+vec2 gnd_weather_rain_ripples(vec2 world_xz) {
+	return gnd_weather_rain_ripples_at(world_xz, length(fwidth(world_xz)));
 }
 
 // The normal where water stands, world space: the water's level face, not the ground's under it,
@@ -375,6 +388,92 @@ void gnd_weather_surface_puddled(inout vec3 surface_albedo, inout float surface_
 		* (1.0 - gnd_weather_rain_wear() * 0.08);
 	surface_albedo = mix(surface_albedo, snow_albedo, snow);
 	surface_roughness = mix(surface_roughness, mix(0.75, 0.3, slush), snow);
+}
+
+// Everything the weather does to a surface, each part worked out once and only where it is - for a
+// material taking its colour, roughness and normal from it (fragment() only): the wet, the water
+// standing in the hollows with its level face ringed by the rain, the snow lying with its heaps,
+// drifts and holes in the light as near as a pixel is small enough to show them. world_normal - the
+// surface's own (world space) in, the weather's out; returns how far the snow or the water covers the
+// surface, for its own bumps (its normal map) to go under them
+float gnd_weather_apply(inout vec3 surface_albedo, inout float surface_roughness, inout vec3 world_normal,
+		vec3 world_position, float puddling) {
+	vec3 normal = normalize(world_normal);
+	// before any branch: the derivatives are good only in uniform control flow
+	float footprint = length(fwidth(world_position.xz));
+	vec3 exposure = gnd_weather_shelter_exposure(world_position);
+	float ice = smoothstep(0.5, -1.0, gnd_air_temperature);
+	vec3 weather_normal = normal;
+
+	float wet = clamp(gnd_wetness, 0.0, 1.0) * exposure.r;
+	surface_albedo *= mix(1.0, 0.62, wet);
+	surface_roughness = mix(surface_roughness, min(surface_roughness, 0.18), wet * 0.85);
+
+	float water = 0.0;
+	float level = clamp(gnd_puddles, 0.0, 3.0) * clamp(puddling, 0.0, 1.0);
+	float flat_up = smoothstep(0.85, 0.97, normal.y);
+	if (level > 0.001 && flat_up > 0.0 && exposure.b > 0.0) {
+		float shore = 1.0 - level * 0.6;
+		water = flat_up * smoothstep(shore, shore + 0.04, gnd_weather_hollows(world_position.xz)) * exposure.b;
+		if (water > 0.001) {
+			surface_albedo *= mix(1.0, mix(0.45, 0.8, ice), water);
+			surface_roughness = mix(surface_roughness, mix(0.02, 0.1, ice), water);
+			vec2 ripples = gnd_weather_rain_ripples_at(world_position.xz, footprint) * (1.0 - ice);
+			weather_normal = normalize(mix(normal, normalize(vec3(-ripples.x, 1.0, -ripples.y)), water));
+		}
+	}
+
+	float snow = 0.0;
+	float facing_up = smoothstep(0.25, 0.75, normal.y);
+	if (gnd_snow_depth > 0.0001 && exposure.g > 0.0 && facing_up > 0.0) {
+		float depth = gnd_snow_depth * exposure.g;
+		float heaping = gnd_weather_snow_heaping(world_position.xz);
+		float cover = clamp(depth * heaping / GND_SNOW_COVER_DEPTH, 0.0, 1.0);
+		vec3 pit = gnd_weather_rain_pits_at(world_position.xz, footprint);
+		// the rain's holes go through to the ground in a snow thinner than they are deep
+		cover *= 1.0 - smoothstep(0.55, 0.85, pit.x) * (1.0 - smoothstep(0.005, 0.02, depth));
+		if (cover > 0.001) {
+			vec2 p = world_position.xz * 0.45;
+			float patches = gnd_weather_noise(p) * 0.55;
+			p = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p * 2.03 + 17.1;
+			patches += gnd_weather_noise(p) * 0.3;
+			p = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p * 2.01 + 3.7;
+			patches += gnd_weather_noise(p) * 0.15;
+			float dusting = smoothstep(0.0, 0.35, cover) * mix(0.45, 0.65, patches);
+			float lying = smoothstep(1.0 - cover * 1.4, 1.0 - cover * 1.4 + 0.35, patches);
+			snow = facing_up * max(dusting, lying);
+		}
+		if (snow > 0.001) {
+			float pits = max(pit.x, 0.0);
+			float rim = max(-pit.x, 0.0);
+			float slush = clamp(gnd_snow_wetness * 0.8 + pits * 0.2 - rim * 0.3, 0.0, 1.0);
+			vec3 snow_albedo = mix(GND_SNOW_ALBEDO, GND_SLUSH_ALBEDO, slush) * mix(1.0, 0.6, sqrt(pits)) * (1.0 + rim * 0.15)
+				* (1.0 - gnd_weather_rain_wear() * 0.08);
+			surface_albedo = mix(surface_albedo, snow_albedo, snow);
+			surface_roughness = mix(surface_roughness, mix(0.75, 0.3, slush), snow);
+			// the heaps, the drifts and the wind's ripples in the light, near enough to show
+			vec3 snow_normal = normal;
+			float near = 1.0 - smoothstep(0.1, 0.4, footprint);
+			if (near > 0.0) {
+				float e = 0.15;
+				float heap_depth = smoothstep(0.5, 0.9, normal.y) * min(depth, GND_SNOW_MAX_DEPTH);
+				float dx = (gnd_weather_snow_heaping(world_position.xz + vec2(e, 0.0)) - heaping) * heap_depth;
+				float dz = (gnd_weather_snow_heaping(world_position.xz + vec2(0.0, e)) - heaping) * heap_depth;
+				if (gnd_snow_drift > 0.001) {
+					float r = 0.06;
+					float ripples = gnd_weather_snow_ripples(world_position.xz);
+					dx += (gnd_weather_snow_ripples(world_position.xz + vec2(r, 0.0)) - ripples) * e / r;
+					dz += (gnd_weather_snow_ripples(world_position.xz + vec2(0.0, r)) - ripples) * e / r;
+				}
+				snow_normal = normalize(normal - vec3(dx, 0.0, dz) * (near / e));
+			}
+			// a rain's hole a centimetre deep
+			snow_normal = normalize(snow_normal + vec3(pit.y, 0.0, pit.z) * 0.01);
+			weather_normal = normalize(mix(weather_normal, snow_normal, snow));
+		}
+	}
+	world_normal = weather_normal;
+	return max(snow, water);
 }
 
 void gnd_weather_surface(inout vec3 surface_albedo, inout float surface_roughness, vec3 world_normal, vec3 world_position) {

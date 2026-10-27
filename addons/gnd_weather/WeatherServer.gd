@@ -597,15 +597,19 @@ static func _apply_ground_globals(state: Dictionary) -> void:
 static func set_ground_shelters(volumes: Array, shelter_map: Texture2D) -> void:
     _ensure_ground_globals()
     var count := mini(volumes.size(), MAX_GROUND_SHELTERS)
-    for index in MAX_GROUND_SHELTERS:
-        var to_box := Projection.IDENTITY
-        if index < count:
-            var volume := volumes[index] as PrecipitationVolume
-            var half := volume.get_half_size().max(Vector3(0.01, 0.01, 0.01))
-            to_box = Projection(Transform3D(Basis.from_scale(Vector3.ONE / half), Vector3.ZERO) * volume.global_transform.affine_inverse())
+    for index in count:
+        var volume := volumes[index] as PrecipitationVolume
+        var half := volume.get_half_size().max(Vector3(0.01, 0.01, 0.01))
+        var to_box := Projection(Transform3D(Basis.from_scale(Vector3.ONE / half), Vector3.ZERO) * volume.global_transform.affine_inverse())
         RenderingServer.global_shader_parameter_set(_ground_global_names[SHELTER_GLOBALS[index]], to_box)
-    RenderingServer.global_shader_parameter_set(_ground_global_names[SHELTER_COUNT_GLOBAL], float(count))
-    RenderingServer.global_shader_parameter_set(_ground_global_names[SHELTER_MAP_GLOBAL], shelter_map)
+    if not count == _ground_shelter_count:
+        _ground_shelter_count = count
+        RenderingServer.global_shader_parameter_set(_ground_global_names[SHELTER_COUNT_GLOBAL], float(count))
+    # a texture global set anew has every material that reads it set up again - all the scenery's,
+    # a frame and a half of the CPU each time: once, its contents updated in place after
+    if not shelter_map == _ground_shelter_map:
+        _ground_shelter_map = shelter_map
+        RenderingServer.global_shader_parameter_set(_ground_global_names[SHELTER_MAP_GLOBAL], shelter_map)
 
 
 ## The ground's globals by their gnd_ names (GROUND_GLOBAL_DEFAULTS' keys), as the project names
@@ -634,6 +638,9 @@ static func _get_global_types(value: Variant) -> Array:
 
 
 static var _ground_globals_ready := false
+# what the ground's shelter globals were last set to (set_ground_shelters())
+static var _ground_shelter_count := -1
+static var _ground_shelter_map: Texture2D = null
 # the ground's globals by their gnd_ names, as the project names them (GROUND_GLOBALS_PREFIX_SETTING)
 static var _ground_global_names := {}
 

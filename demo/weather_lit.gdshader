@@ -43,17 +43,12 @@ void vertex() {
 
 void fragment() {
 	vec3 world_position = weather_position;
-	vec3 world_normal = mat3(INV_VIEW_MATRIX) * NORMAL;
-	if (snow_heaps) {
-		// lit by the heaps' slopes
-		vec3 snow_normal = gnd_weather_snow_normal(world_normal, world_position - vec3(0.0, gnd_weather_snow_depth(world_normal, world_position), 0.0));
-		NORMAL = normalize((VIEW_MATRIX * vec4(snow_normal, 0.0)).xyz);
-	}
-	// the water's level face where it stands, the rain's holes in a soaked snow
-	NORMAL = normalize((VIEW_MATRIX * vec4(gnd_weather_surface_normal((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, world_position, puddling), 0.0)).xyz);
 	vec3 albedo = base_color * (1.0 - variation * 0.5 + variation * gnd_weather_noise(world_position.xz * 1.7));
 	float roughness = roughness_value;
-	gnd_weather_surface_puddled(albedo, roughness, world_normal, world_position, puddling);
+	// the snow, the wet and the water, their faces in the light (the heaps' slopes too)
+	vec3 weather_normal = mat3(INV_VIEW_MATRIX) * NORMAL;
+	gnd_weather_apply(albedo, roughness, weather_normal, world_position, puddling);
+	NORMAL = normalize(mat3(VIEW_MATRIX) * weather_normal);
 	ALBEDO = albedo;
 	ROUGHNESS = roughness;
 }

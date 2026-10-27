@@ -38,6 +38,9 @@ func get_texture() -> Texture2D:
 func update(volumes: Array, hours: float, rain_mm: float, fallen_snow: float, rain_back: Vector3,
         snow_back: Vector3, snow_spread: float, open_wetness: float, open_snow: float, open_water: float) -> void:
     var count := mini(volumes.size(), WeatherServer.MAX_GROUND_SHELTERS)
+    # no shelter, nothing to draw: the map stays as it is
+    if count == 0:
+        return
     for index in count:
         var volume := volumes[index] as PrecipitationVolume
         var half := volume.get_half_size().max(Vector3(0.01, 0.01, 0.01))
