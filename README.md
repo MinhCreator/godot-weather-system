@@ -75,7 +75,8 @@ Under a shelter (a `PrecipitationVolume` keeping the precipitation out, the four
 surfaces stay dry and clear of snow, all but the windward side a slanting rain or a blowing snow
 gets in at, traced back the way it came past the roof's edge. The ground under each roof is
 remembered (`GroundShelterMap`): what has come in under it stays wet or snowed in as the wind
-turns, and dries and melts only as the open ground does (`gnd_weather_shelter_exposure()`).
+turns, and dries and melts only as the open ground does (`gnd_weather_shelter_exposure()`). The
+snow whirls in some metres past the edge, the more in a gusty wind.
 
 A dense mesh - a terrain - can heap the snow up as well:
 
@@ -92,9 +93,14 @@ and light its heaps, drifts and the wind's ripples on them with `gnd_weather_sno
 sides: keep it to dense meshes. `#define GND_SNOW_MAX_DEPTH` before the include caps how far a
 surface is raised however deep the snow lies (1 m), so it does not bury what the game does not.
 
-The snow lies `snowfall_depth_per_hour` (6 cm) deeper for every world hour of a heavy snowfall,
-covering the ground from some 3 cm; above freezing it melts `snow_melt_rate` (0.6 mm) a degree an
-hour, as a settled snow does by the degree-day measurements, three times as fast in rain. A frost's wind over `snow_drift_wind_speed` (4 m/s) blows it into
+The snow is reckoned as water: a heavy snowfall lays `snowfall_depth_per_hour` (6 cm of a fresh
+snow, 6 mm of water) an hour, as deep as the frost makes it light - a dry powder some 0.07 of the
+water's density, a snow about freezing twice that. It settles to some 0.3 over a couple of days;
+a rain soaks it and soaked it sinks to a 0.45 slush within the hour, grey and glistening, the rain's
+drops dimpling it. It melts `snow_melt_rate` (0.17 mm of water) a degree an hour in still air,
+twice that in a 4 m/s wind, and more with the warmth of the rain falling on it: 8 cm of powder goes
+in an hour of a downpour at +5 °C. The rain and the melt both soak the ground under it.
+The cover is full from some 3 cm. A frost's wind over `snow_drift_wind_speed` (4 m/s) blows it into
 drifts some 8 m apart across its way - a long slope up from the windward side, a steep lee face,
 scoured thin between them - within `snow_drift_hours` (1) for a wind 6 m/s stronger, faster by the
 cube of its speed; a snow falling in still air covers them over.
@@ -107,7 +113,7 @@ light rain makes no puddles, a frozen ground hardly drinks), and the water dries
 `drying_mm_per_hour` (0.3, faster the warmer).
 
 The ground's state is in the shader globals `gnd_snow_depth` (m), `gnd_snow_cover`, `gnd_snow_drift`,
-`gnd_wetness`, `gnd_rain` (0 - 1), `gnd_puddles` (1 the hollows full, up to 3 flooding),
+`gnd_wetness`, `gnd_rain`, `gnd_snow_wetness` (0 - 1), `gnd_puddles` (1 the hollows full, up to 3 flooding),
 `gnd_shelter_count`, `gnd_shelter_0` - `gnd_shelter_3` (mat4), `gnd_shelter_map` (sampler2D),
 `gnd_snow_drift_angle` (the way the wind drifted it, x towards
 z, radians) and `gnd_air_temperature` (°C), for shaders of your own, and in

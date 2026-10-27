@@ -32,9 +32,11 @@ func get_texture() -> Texture2D:
 
 
 ## hours of the world's time: rain_mm of rain fell into the open an hour, fallen_snow metres of snow
-## settled; rain_back and snow_back - against their fall (world space); open_* - the open ground's
+## settled; rain_back and snow_back - against their fall (world space); snow_spread - how far about
+## its way the wind's eddies and gusts carry the snow in under a roof, in metres; open_* - the open
+## ground's
 func update(volumes: Array, hours: float, rain_mm: float, fallen_snow: float, rain_back: Vector3,
-        snow_back: Vector3, open_wetness: float, open_snow: float, open_water: float) -> void:
+        snow_back: Vector3, snow_spread: float, open_wetness: float, open_snow: float, open_water: float) -> void:
     var count := mini(volumes.size(), WeatherServer.MAX_GROUND_SHELTERS)
     for index in count:
         var volume := volumes[index] as PrecipitationVolume
@@ -42,10 +44,10 @@ func update(volumes: Array, hours: float, rain_mm: float, fallen_snow: float, ra
         var to_box := Transform3D(Basis.from_scale(Vector3.ONE / half), Vector3.ZERO) * volume.global_transform.affine_inverse()
         var rain_local := to_box.basis * rain_back
         var snow_local := to_box.basis * snow_back
-        var rain_x := _get_sheltered_line(rain_local, rain_local.x)
-        var rain_z := _get_sheltered_line(rain_local, rain_local.z)
-        var snow_x := _get_sheltered_line(snow_local, snow_local.x)
-        var snow_z := _get_sheltered_line(snow_local, snow_local.z)
+        var rain_x := _get_sheltered_line(rain_local, rain_local.x, 0.0)
+        var rain_z := _get_sheltered_line(rain_local, rain_local.z, 0.0)
+        var snow_x := _get_sheltered_line(snow_local, snow_local.x, snow_spread / half.x)
+        var snow_z := _get_sheltered_line(snow_local, snow_local.z, snow_spread / half.z)
         var id := volume.get_instance_id()
         # one first seen starts as if the weather had always been as it is now
         var fresh := not _cells.has(id)
@@ -75,17 +77,18 @@ func update(volumes: Array, hours: float, rain_mm: float, fallen_snow: float, ra
 
 
 ## How far the roof keeps the precipitation off along one of the box's axes, cell by cell (0 - 1):
-## back - against its fall in the box's space, sideways - its part along the axis. Traced from the
-## box's floor up to its roof, with a soft edge: the splashes blur it, and the gusts swing a slanting
-## rain's way by a fifth or so (weather_surface.gdshaderinc had the same, for the moment only)
-func _get_sheltered_line(back: Vector3, sideways: float) -> PackedFloat32Array:
+## back - against its fall in the box's space, sideways - its part along the axis, spread - how far
+## the eddies carry it about its way, in the box's halves. Traced from the box's floor up to its
+## roof, with a soft edge: the splashes blur it, the gusts swing a slanting rain's way by a fifth or
+## so, and the snow whirls in under it, the most at the edge and less and less farther in
+func _get_sheltered_line(back: Vector3, sideways: float, spread: float) -> PackedFloat32Array:
     var line := PackedFloat32Array()
     line.resize(SIZE)
     if back.y <= 0.0001:
         # flying flat or upwards: nothing above shelters it
         return line
     var shift := sideways / back.y * 2.0
-    var soft := 0.12 + absf(shift) * 0.25
+    var soft := 0.12 + absf(shift) * 0.25 + spread
     for i in SIZE:
         var x := ((float(i) + 0.5) / float(SIZE) * 2.0 - 1.0) * REACH
         line[i] = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, absf(x + shift))

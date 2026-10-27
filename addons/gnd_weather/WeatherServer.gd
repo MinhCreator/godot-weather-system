@@ -19,6 +19,8 @@ const SNOW_COVER_GLOBAL := &"gnd_snow_cover"
 const SNOW_DEPTH_GLOBAL := &"gnd_snow_depth"
 const SNOW_DRIFT_GLOBAL := &"gnd_snow_drift"
 const SNOW_DRIFT_ANGLE_GLOBAL := &"gnd_snow_drift_angle"
+## How wet the lying snow is (0 - 1): soaked by a rain or a thaw, grey slush
+const SNOW_WETNESS_GLOBAL := &"gnd_snow_wetness"
 const WETNESS_GLOBAL := &"gnd_wetness"
 ## How full the hollows are of standing water: 1 to the brim, up to 3 flooding over
 const PUDDLES_GLOBAL := &"gnd_puddles"
@@ -43,6 +45,7 @@ const GROUND_GLOBAL_DEFAULTS := {
     &"gnd_snow_depth": 0.0,
     &"gnd_snow_drift": 0.0,
     &"gnd_snow_drift_angle": 0.0,
+    &"gnd_snow_wetness": 0.0,
     &"gnd_wetness": 0.0,
     &"gnd_puddles": 0.0,
     &"gnd_air_temperature": 10.0,
@@ -67,8 +70,11 @@ const WET_FILM_MM := 1.0
 const PUDDLES_FULL_MM := 5.0
 ## The deepest the standing water gets before it runs away
 const STANDING_WATER_MAX_MM := 15.0
-## Millimetres of water to a metre of the snow, which lies at some 0.3 of the water's density
-const SNOW_WATER_MM_PER_M := 300.0
+## The density, of the water's, a snowfall's depth is reckoned at (snowfall_depth_per_hour); a
+## scenario's snow lies at SETTLED_SNOW_DENSITY, a soaked one sinks to WET_SNOW_DENSITY
+const REFERENCE_SNOW_DENSITY := 0.1
+const SETTLED_SNOW_DENSITY := 0.25
+const WET_SNOW_DENSITY := 0.45
 const VISIBLE_PRECIPITATION_PROBE_REFERENCE_DISTANCE := 8.0
 const PRECIPITATION_FIELD_FEATHER_RENDER_CUTOFF := 0.24
 const PRECIPITATION_PROBE_SUPPRESSIVE_FEATHER_BLEND_START := 0.28
@@ -131,6 +137,11 @@ static func _make_default_weather_state() -> Dictionary:
         # the ground, which the weather changes over the world's time
         "time_scale": 1.0,
         "snow_depth": 0.0,
+        # the snow as millimetres of water, how dense it lies (of the water's) and how wet it is:
+        # its depth is the water over the density
+        "snow_water": 0.0,
+        "snow_density": SETTLED_SNOW_DENSITY,
+        "snow_wetness": 0.0,
         "snow_cover": 0.0,
         "snow_drift": 0.0,
         "snow_drift_angle": 0.0,
@@ -138,7 +149,7 @@ static func _make_default_weather_state() -> Dictionary:
         "standing_water": 0.0,
         "puddles": 0.0,
         "snowfall_depth_per_hour": 0.06,
-        "snow_melt_rate": 0.0006,
+        "snow_melt_rate": 0.17,
         "snow_drift_wind_speed": 4.0,
         "snow_drift_hours": 1.0,
         "rain_mm_per_hour": 50.0,
@@ -397,12 +408,17 @@ static func set_ground_state(world_3d: World3D, ground: Dictionary) -> void:
     var state := _ensure_weather_state(world_3d)
     if state.is_empty():
         return
-    if ground.has("snow_depth"):
-        state["snow_depth"] = maxf(float(ground["snow_depth"]), 0.0)
-    if ground.has("snow_cover"):
-        var cover := clampf(float(ground["snow_cover"]), 0.0, 1.0)
-        if cover < 1.0 or float(state.get("snow_depth", 0.0)) < SNOW_COVER_DEPTH:
-            state["snow_depth"] = cover * SNOW_COVER_DEPTH
+    if ground.has("snow_depth") or ground.has("snow_cover"):
+        var depth := maxf(float(ground.get("snow_depth", state.get("snow_depth", 0.0))), 0.0)
+        if ground.has("snow_cover"):
+            var cover := clampf(float(ground["snow_cover"]), 0.0, 1.0)
+            if cover < 1.0 or depth < SNOW_COVER_DEPTH:
+                depth = cover * SNOW_COVER_DEPTH
+        # a scenario's snow has lain a while
+        state["snow_density"] = SETTLED_SNOW_DENSITY
+        state["snow_wetness"] = 0.0
+        state["snow_water"] = depth * SETTLED_SNOW_DENSITY * 1000.0
+        state["snow_depth"] = depth
     if ground.has("snow_drift"):
         state["snow_drift"] = clampf(float(ground["snow_drift"]), 0.0, 1.0)
         state["snow_drift_angle"] = get_global_wind_direction().angle()
@@ -442,21 +458,16 @@ static func _advance_ground(state: Dictionary, world_seconds: float) -> void:
     var temperature := float(state.get("air_temperature", 10.0))
     var snowfall := precipitation * snow
     var rainfall := precipitation * (1.0 - snow)
-    var depth := float(state.get("snow_depth", 0.0))
     var film := float(state.get("wetness", 0.0)) * WET_FILM_MM
     var standing := float(state.get("standing_water", 0.0))
-
-    var settling := 1.0 - clampf((temperature - 1.0) / 2.0, 0.0, 1.0)
-    var fallen := snowfall * settling * hours * float(state.get("snowfall_depth_per_hour", 0.06))
-    depth += fallen
-    var melt := 0.0
-    if temperature > 0.0:
-        melt = minf(depth, hours * float(state.get("snow_melt_rate", 0.0006)) * temperature * (1.0 + rainfall * 2.0))
-    depth -= melt
-    _advance_snow_drift(state, hours, depth, fallen, temperature)
-
     # a drizzle's couple of millimetres an hour, a downpour's 50 at the full
-    var water := rainfall * rainfall * float(state.get("rain_mm_per_hour", 50.0)) * hours + melt * SNOW_WATER_MM_PER_M
+    var rain_mm := rainfall * rainfall * float(state.get("rain_mm_per_hour", 50.0))
+    var old_depth := float(state.get("snow_depth", 0.0))
+    var melt := _advance_snow(state, hours, snowfall, rain_mm, temperature)
+    var depth := float(state["snow_depth"])
+    _advance_snow_drift(state, hours, depth, maxf(depth - old_depth, 0.0), temperature)
+
+    var water := rain_mm * hours + melt
     film += water
     standing += maxf(film - WET_FILM_MM, 0.0)
     film = minf(film, WET_FILM_MM)
@@ -465,12 +476,66 @@ static func _advance_ground(state: Dictionary, world_seconds: float) -> void:
         film -= drying
     var soaking := float(state.get("drainage_mm_per_hour", 2.0)) * (1.0 if temperature > 0.0 else 0.1) * hours
     standing -= soaking + drying
-    state["snow_depth"] = depth
     state["snow_cover"] = clampf(depth / SNOW_COVER_DEPTH, 0.0, 1.0)
     state["wetness"] = clampf(film / WET_FILM_MM, 0.0, 1.0)
     state["standing_water"] = clampf(standing, 0.0, STANDING_WATER_MAX_MM)
-    state["standing_water"] = clampf(standing, 0.0, STANDING_WATER_MAX_MM)
     state["puddles"] = float(state["standing_water"]) / PUDDLES_FULL_MM
+
+
+## How dense a snowfall lies as it settles, of the water's: a frost's dry powder some 0.07, a snow
+## falling about freezing twice that (Hedstrom and Pomeroy), a wet one above it heavier still
+static func get_fresh_snow_density(temperature: float) -> float:
+    if temperature <= 0.0:
+        return (67.9 + 51.3 * exp(temperature / 2.6)) / 1000.0
+    return minf(0.119 + temperature * 0.04, 0.2)
+
+
+## The lying snow over hours: it falls at the density the frost gives it and settles over a couple
+## of days; a rain soaks it, and soaked it sinks to slush within the hour; it melts with the warmth
+## of the air (snow_melt_rate, more in a wind) and of the rain falling on it (as warm as the air, a
+## degree of a millimetre of it melting an eightieth of a millimetre). Returns the melt, mm of water
+static func _advance_snow(state: Dictionary, hours: float, snowfall: float, rain_mm: float, temperature: float) -> float:
+    var water := float(state.get("snow_water", 0.0))
+    var density := float(state.get("snow_density", SETTLED_SNOW_DENSITY))
+    var wetness := float(state.get("snow_wetness", 0.0))
+    var depth := water / (density * 1000.0) if water > 0.0 else 0.0
+
+    # the new snow on the old: a sleet's melts as it lands above freezing
+    var settling := 1.0 - clampf((temperature - 1.0) / 2.0, 0.0, 1.0)
+    var fallen := snowfall * settling * hours * float(state.get("snowfall_depth_per_hour", 0.06)) * REFERENCE_SNOW_DENSITY * 1000.0
+    if fallen > 0.0:
+        depth += fallen / (get_fresh_snow_density(temperature) * 1000.0)
+        water += fallen
+        density = water / (depth * 1000.0)
+
+    # the rain and the melt soak it, a frost freezes it again and it drains
+    wetness += (rain_mm * hours) / 3.0
+    wetness -= hours * (0.3 + maxf(-temperature, 0.0) * 0.5)
+    var melt := 0.0
+    if temperature > 0.0 and water > 0.0:
+        var wind := _get_weather_controlled_wind_speed_for_state(state, 1.0)
+        var air := float(state.get("snow_melt_rate", 0.17)) * temperature * (1.0 + wind / 4.0)
+        var rain_heat := rain_mm * temperature / 80.0
+        melt = minf(water, (air + rain_heat) * hours)
+        water -= melt
+        wetness += melt / 3.0
+    wetness = clampf(wetness, 0.0, 1.0)
+
+    # it settles to some 0.3 over a couple of days, the faster the warmer, and soaked sinks to slush
+    if water > 0.0:
+        var warmth := 1.0 + maxf(temperature + 5.0, 0.0) / 5.0
+        density += (0.3 - density) * (1.0 - exp(-hours * warmth / 48.0)) if density < 0.3 else 0.0
+        density += (WET_SNOW_DENSITY - density) * (1.0 - exp(-hours * wetness * 2.0)) if density < WET_SNOW_DENSITY else 0.0
+        state["snow_depth"] = water / (density * 1000.0)
+    else:
+        water = 0.0
+        density = SETTLED_SNOW_DENSITY
+        wetness = 0.0
+        state["snow_depth"] = 0.0
+    state["snow_water"] = water
+    state["snow_density"] = density
+    state["snow_wetness"] = wetness
+    return melt
 
 
 ## The wind above snow_drift_wind_speed blows the loose snow (below about freezing: a wet one
@@ -484,7 +549,9 @@ static func _advance_snow_drift(state: Dictionary, hours: float, depth: float, f
         # 10 cm of new snow covers the drifts over most of the way
         drift *= exp(-fallen / 0.1)
         var blowing := maxf(_get_weather_controlled_wind_speed_for_state(state, 1.0) - float(state.get("snow_drift_wind_speed", 4.0)), 0.0) / 6.0
-        if temperature < 0.5 and blowing > 0.0:
+        # a wet snow, or one settled hard, does not blow
+        var loose := float(state.get("snow_wetness", 0.0)) < 0.1 and float(state.get("snow_density", SETTLED_SNOW_DENSITY)) < 0.35
+        if temperature < 0.5 and blowing > 0.0 and loose:
             # carried as the cube of the wind's speed, so a gale shapes in minutes what a breeze does in hours
             var rate := blowing * blowing * blowing / float(state.get("snow_drift_hours", 1.0))
             drift = drift.lerp(get_global_wind_direction(), 1.0 - exp(-rate * hours))
@@ -499,6 +566,7 @@ static func _apply_ground_globals(state: Dictionary) -> void:
     RenderingServer.global_shader_parameter_set(SNOW_DEPTH_GLOBAL, float(state.get("snow_depth", 0.0)))
     RenderingServer.global_shader_parameter_set(SNOW_DRIFT_GLOBAL, float(state.get("snow_drift", 0.0)))
     RenderingServer.global_shader_parameter_set(SNOW_DRIFT_ANGLE_GLOBAL, float(state.get("snow_drift_angle", 0.0)))
+    RenderingServer.global_shader_parameter_set(SNOW_WETNESS_GLOBAL, float(state.get("snow_wetness", 0.0)))
     RenderingServer.global_shader_parameter_set(WETNESS_GLOBAL, float(state.get("wetness", 0.0)))
     RenderingServer.global_shader_parameter_set(PUDDLES_GLOBAL, float(state.get("puddles", 0.0)))
     RenderingServer.global_shader_parameter_set(AIR_TEMPERATURE_GLOBAL, float(state.get("air_temperature", 10.0)))
@@ -562,6 +630,9 @@ static func get_weather_state(world_3d: World3D) -> Dictionary:
         "air_temperature": float(state.get("air_temperature", 10.0)),
         "snow_cover": float(state.get("snow_cover", 0.0)),
         "snow_depth": float(state.get("snow_depth", 0.0)),
+        "snow_water": float(state.get("snow_water", 0.0)),
+        "snow_density": float(state.get("snow_density", SETTLED_SNOW_DENSITY)),
+        "snow_wetness": float(state.get("snow_wetness", 0.0)),
         "snow_drift": float(state.get("snow_drift", 0.0)),
         "snow_drift_angle": float(state.get("snow_drift_angle", 0.0)),
         "wetness": float(state.get("wetness", 0.0)),

@@ -56,6 +56,10 @@ gnd_snow_drift_angle={
 "type": "float",
 "value": 0.0
 }
+gnd_snow_wetness={
+"type": "float",
+"value": 0.0
+}
 gnd_wetness={
 "type": "float",
 "value": 0.0

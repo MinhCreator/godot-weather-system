@@ -392,9 +392,10 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
     set(value):
         snowfall_depth_per_hour = maxf(value, 0.0)
         _weather_input_changed()
-## How deep the snow a degree above freezing melts away in a world hour: a settled snow's measured
-## 3 - 6 mm of water a degree a day, some 0.4 - 0.8 mm of the snow an hour
-@export_range(0.0, 0.05, 0.0001, "suffix:m/h") var snow_melt_rate: float = 0.0006:
+## The snow's water a degree above freezing melts in a world hour, in still air (a wind of 4 m/s
+## doubles it): a settled snow's measured 3 - 6 mm of water a degree a day; a rain falling on it
+## melts more with its own warmth
+@export_range(0.0, 2.0, 0.001, "suffix:mm/h") var snow_melt_rate: float = 0.17:
     set(value):
         snow_melt_rate = maxf(value, 0.0)
         _weather_input_changed()
@@ -1178,9 +1179,12 @@ func _push_ground_shelters(delta: float) -> void:
         volumes,
         hours,
         rain * rain * rain_mm_per_hour,
-        precipitation * snow * settling * snowfall_depth_per_hour * hours,
+        precipitation * snow * settling * snowfall_depth_per_hour * hours
+            * WeatherServer.REFERENCE_SNOW_DENSITY / WeatherServer.get_fresh_snow_density(temperature),
         _rain_back,
         _snow_back,
+        # a flake is carried about by the eddies some metres, the more in a gusty wind
+        0.5 + _get_steady_wind_speed() * snow_wind_drift * 0.8 + global_wind_turbulence,
         float(state.get("wetness", wetness)),
         float(state.get("snow_depth", snow_depth)),
         float(state.get("standing_water", standing_water))
