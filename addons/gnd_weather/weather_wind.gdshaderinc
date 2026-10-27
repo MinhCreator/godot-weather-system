@@ -50,6 +50,22 @@ vec3 gnd_wind_eddy(float gw_seed, float gw_detail, float gw_amplitude, float gw_
 	return gw_amplitude * mix(0.4, 1.0, gw_detail) * vec3(sin(gw_eddy), 0.45 * sin(gw_eddy * 1.37 + 1.7), cos(gw_eddy * 0.91 + 0.6));
 }
 
+// The local turbulence: swirls some gw_size metres across the wind carries along and that change
+// as they go, the same for things near each other but turning one way here and another there -
+// a flow without sources or sinks (the curl of a noise), so it whirls things round instead of
+// bunching them up. Returns how far it has carried a thing at gw_position, up to gw_amplitude metres.
+vec3 gnd_wind_swirl(vec3 gw_position, vec2 gw_wind, float gw_amplitude, float gw_size, float gw_time) {
+	if (gw_amplitude <= 0.0) {
+		return vec3(0.0);
+	}
+	vec2 gw_p = (gw_position.xz - gw_wind * gw_time * 0.8) / max(gw_size, 0.1) + vec2(0.0, gw_time * 0.05);
+	float gw_e = 0.35;
+	float gw_dx = gnd_wind_noise(gw_p + vec2(gw_e, 0.0)) - gnd_wind_noise(gw_p - vec2(gw_e, 0.0));
+	float gw_dz = gnd_wind_noise(gw_p + vec2(0.0, gw_e)) - gnd_wind_noise(gw_p - vec2(0.0, gw_e));
+	float gw_up = gnd_wind_noise(gw_p * 1.3 + vec2(7.7, 3.1 + gw_time * 0.04));
+	return vec3(gw_dz, gw_up * 0.35, -gw_dx) * gw_amplitude;
+}
+
 #ifdef GND_WIND_GLOBALS
 // The weather's wind for any shader (the vegetation's): #define GND_WIND_GLOBALS before including
 // this. The globals are WeatherServer's, set by the WeatherNode (the plugin registers them).

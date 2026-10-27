@@ -78,7 +78,7 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
         snow_from_temperature = value
         _weather_input_changed()
 ## The air's temperature, in temperature_unit
-@export_range(-50.0, 50.0, 0.1, "suffix:°C") var air_temperature: float = 10.0:
+@export_range(-60.0, 60.0, 0.1, "suffix:°C") var air_temperature: float = 10.0:
     set(value):
         air_temperature = value
         _weather_input_changed()
@@ -616,7 +616,7 @@ func _validate_property(property: Dictionary) -> void:
         property["usage"] &= ~PROPERTY_USAGE_STORAGE
         return
     # the temperatures' ranges and suffix follow temperature_unit
-    var ranges := {&"air_temperature": Vector2(-50.0, 50.0), &"snow_temperature_max": Vector2(-10.0, 10.0),
+    var ranges := {&"air_temperature": Vector2(-60.0, 60.0), &"snow_temperature_max": Vector2(-10.0, 10.0),
         &"rain_temperature_min": Vector2(-10.0, 10.0)}
     var name := StringName(property["name"])
     if not ranges.has(name):
@@ -1278,7 +1278,7 @@ func _set_snow_look(
     var wind_direction := _get_wind_direction()
     if wind_direction.length_squared() > 0.0001:
         wind_direction = wind_direction.normalized()
-    var wind_speed := maxf(_get_wind_speed(), 0.0)
+    var wind_speed := _get_steady_wind_speed()
     mesh.set_shader_parameter(&"tint", tint)
     mesh.set_shader_parameter(&"flake_size", snow_flake_size * size_scale)
     mesh.set_shader_parameter(&"fall_speed", snow_fall_speed * maxf(speed_multiplier, 0.1))
@@ -1301,6 +1301,9 @@ func _set_snow_look(
     mesh.set_shader_parameter(&"cell_spread", spread)
 
 
+## The snow drifts with the steady wind, its gusts from the gust field, which differs from place to
+## place: with the gusting wind's speed, the same everywhere, all the snow sped up and slowed down at
+## once, layer by layer
 func _advance_snow_drift(delta: float) -> void:
     if delta <= 0.0:
         return
@@ -1308,7 +1311,12 @@ func _advance_snow_drift(delta: float) -> void:
     if direction.length_squared() <= 0.0001:
         return
     direction = direction.normalized()
-    _snow_drift += Vector3(direction.x, 0.0, direction.y) * maxf(_get_wind_speed(), 0.0) * snow_wind_drift * delta
+    _snow_drift += Vector3(direction.x, 0.0, direction.y) * _get_steady_wind_speed() * snow_wind_drift * delta
+
+
+## The wind's speed without its gusts over time (the rain's own included)
+func _get_steady_wind_speed() -> float:
+    return maxf(WeatherServer.get_weather_controlled_wind_speed(get_world_3d()), 0.0)
 
 
 func _invalidate_precipitation_field_state_cache() -> void:
@@ -1499,7 +1507,7 @@ func get_wind_gust_strength() -> float:
 
 ## How far the wind's eddies whirl things about, in metres
 func get_wind_eddy_strength() -> float:
-    return global_wind_turbulence * clampf(maxf(_get_wind_speed(), 0.0) / 6.0, 0.05, 2.0) * 0.35
+    return global_wind_turbulence * clampf(_get_steady_wind_speed() / 6.0, 0.05, 2.0) * 0.35
 
 
 ## How much a heavy snow takes the view away (0 - 1), as it is now

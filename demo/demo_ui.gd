@@ -28,7 +28,7 @@ func _ready() -> void:
     box.add_child(from_temperature)
     _snow_row = _add_slider(box, "Snow share", 0.0, 1.0, 0.01, _weather.precipitation_snow,
         func(v: float) -> void: _weather.precipitation_snow = v)
-    _temperature_row = _add_slider(box, "Temperature °C", -15.0, 15.0, 0.1, _weather.get_air_temperature_celsius(),
+    _temperature_row = _add_slider(box, "Temperature °C", -50.0, 55.0, 0.1, _weather.get_air_temperature_celsius(),
         func(v: float) -> void: _weather.set_air_temperature_celsius(v))
     _add_slider(box, "Wind m/s", 0.0, 20.0, 0.1, _weather.global_wind_speed,
         func(v: float) -> void: _weather.global_wind_speed = v)

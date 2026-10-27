@@ -70,15 +70,20 @@ void vertex() {
 		vec3 box_center = camera + vec3(0.0, box_center_height, 0.0);
 		vec3 half_size = max(box_extents, vec3(0.1));
 
-		vec3 position = cell + drift + vec3(scatter.x * cell_spread, 0.0, scatter.z * cell_spread);
+		// each flake takes the wind its own way, a light one more than a heavy one: all alike, the
+		// whole box of them slid as one sheet
+		float response = mix(0.75, 1.25, fract(variation * 3.7 + detail));
+		vec3 position = cell + drift * response + vec3(scatter.x * cell_spread, 0.0, scatter.z * cell_spread);
 		position.y += fract(custom.r + scatter.y) * half_size.y * 2.0 - TIME * speed;
 		float sway_phase = TIME * mix(0.6, 1.4, detail) + detail * 6.2832;
 		position.x += sin(sway_phase) * sway * mix(0.5, 1.0, variation);
 		position.z += cos(sway_phase * 0.83 + variation * 3.1) * sway * mix(0.5, 1.0, detail);
 		// the gusts, the same for the flakes near each other
-		position += gnd_wind_gust(position.xz, flight.xz, gust_strength, gust_scale, TIME);
-		// the eddies: each flake whirled round a loop of its own
-		position += gnd_wind_eddy(seed, detail, turbulence, TIME);
+		position += gnd_wind_gust(position.xz, flight.xz, gust_strength, gust_scale, TIME) * response;
+		// the swirls of the local turbulence, flowing through the snow, and a little loop of each
+		// flake's own
+		position += gnd_wind_swirl(position, flight.xz, turbulence * 2.2, 6.0, TIME) * response;
+		position += gnd_wind_eddy(seed, detail, turbulence * 0.25, TIME);
 		vec3 relative = mod(position - box_center + half_size, half_size * 2.0) - half_size;
 		vec3 center = box_center + relative;
 		world_position = center;

@@ -524,7 +524,8 @@ static func configure_global_wind(direction: Vector2, speed: float, strength: fl
 ## wind's own speed whatever it is; a shove growing with the wind outran it, and threw the snow back
 ## and forth as if on a string
 static func get_wind_gust_strength(world_3d: World3D) -> float:
-    return _global_wind_turbulence * clampf(maxf(get_final_wind_speed(world_3d), 0.0) / 4.0, 0.0, 1.0) * _global_wind_gust_size * 0.04
+    # of the steady wind: of the gusting one it would swell and shrink everywhere at once
+    return _global_wind_turbulence * clampf(maxf(get_weather_controlled_wind_speed(world_3d), 0.0) / 4.0, 0.0, 1.0) * _global_wind_gust_size * 0.04
 
 
 static func get_global_wind_gust_size() -> float:
