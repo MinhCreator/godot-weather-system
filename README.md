@@ -73,7 +73,9 @@ reflection probes. Set the water's level face, ringed by the rain's drops, as th
 
 Under a shelter (a `PrecipitationVolume` keeping the precipitation out, the four nearest) the
 surfaces stay dry and clear of snow, all but the windward side a slanting rain or a blowing snow
-gets in at: traced back the way it came, past the roof's edge (`gnd_weather_sheltered()`).
+gets in at, traced back the way it came past the roof's edge. The ground under each roof is
+remembered (`GroundShelterMap`): what has come in under it stays wet or snowed in as the wind
+turns, and dries and melts only as the open ground does (`gnd_weather_shelter_exposure()`).
 
 A dense mesh - a terrain - can heap the snow up as well:
 
@@ -106,7 +108,7 @@ light rain makes no puddles, a frozen ground hardly drinks), and the water dries
 
 The ground's state is in the shader globals `gnd_snow_depth` (m), `gnd_snow_cover`, `gnd_snow_drift`,
 `gnd_wetness`, `gnd_rain` (0 - 1), `gnd_puddles` (1 the hollows full, up to 3 flooding),
-`gnd_shelter_count`, `gnd_shelter_0` - `gnd_shelter_3` (mat4), `gnd_precipitation_slant` (vec2),
+`gnd_shelter_count`, `gnd_shelter_0` - `gnd_shelter_3` (mat4), `gnd_shelter_map` (sampler2D),
 `gnd_snow_drift_angle` (the way the wind drifted it, x towards
 z, radians) and `gnd_air_temperature` (°C), for shaders of your own, and in
 `WeatherServer.get_weather_state()`. `WeatherServer.set_ground_state(world, {"snow_depth": ...,

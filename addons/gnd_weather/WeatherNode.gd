@@ -494,9 +494,13 @@ var _snow_far: PrecipitationMesh
 var _environment_fog_saved: bool = false
 # the haze as it is, gathering towards the snowfall's or lifting
 var _snow_haze: float = 0.0
-# the way the precipitation came down last (sideways for a metre fallen), kept when it stops so
-# the wind turning afterwards does not move the wet under a roof
-var _precipitation_slant := Vector2.ZERO
+# the ground under the shelters as it has got wet and snowed in, and the way the rain and the snow
+# come down (against their fall), refreshed every SHELTER_MAP_INTERVAL seconds
+var _shelter_map := GroundShelterMap.new()
+var _shelter_map_seconds := INF
+var _rain_back := Vector3.UP
+var _snow_back := Vector3.UP
+const SHELTER_MAP_INTERVAL := 0.1
 var _environment_fog_enabled: bool = false
 var _environment_fog_density: float = 0.0
 ## How far the wind has carried the snow, summed up
@@ -604,7 +608,7 @@ func _process(delta: float) -> void:
     _emit_current_wind_changed()
     _update_lightning(delta)
     _update_precipitation_rendering()
-    _push_ground_shelters()
+    _push_ground_shelters(delta)
     _push_weather_state()
 
 
@@ -1148,17 +1152,40 @@ func _push_precipitation_exclusion_volumes() -> void:
         mesh.set_exclusions(volumes.size(), inverse_transforms, half_sizes)
 
 
-## The shelters over the ground and the precipitation's slant, for the materials
-func _push_ground_shelters() -> void:
-    if _current_global_precipitation > 0.01:
-        var rain_fall := _get_rain_direction(_get_wind_speed(), _current_global_precipitation)
-        var rain_slant := Vector2(rain_fall.x, rain_fall.z) / maxf(-rain_fall.y, 0.05)
-        var snow_slant := (_get_wind_direction() * _get_steady_wind_speed() * snow_wind_drift / maxf(snow_fall_speed, 0.1)).limit_length(4.0)
-        _precipitation_slant = rain_slant.lerp(snow_slant, _current_snow_fraction)
-    WeatherServer.set_ground_shelters(
-        WeatherServer.get_precipitation_exclusion_volumes(get_world_3d(), WeatherServer.MAX_GROUND_SHELTERS),
-        _precipitation_slant
+## The shelters over the ground and the ground under them, for the materials: what has come in under
+## each roof the way the rain and the snow fell, over the world's time
+func _push_ground_shelters(delta: float) -> void:
+    var world_3d := get_world_3d()
+    var volumes := WeatherServer.get_precipitation_exclusion_volumes(world_3d, WeatherServer.MAX_GROUND_SHELTERS)
+    _shelter_map_seconds += delta
+    if _shelter_map_seconds < SHELTER_MAP_INTERVAL:
+        return
+    # the first time: the ground under them as if the weather had always been as it is
+    var seconds := 0.0 if is_inf(_shelter_map_seconds) else _shelter_map_seconds
+    _shelter_map_seconds = 0.0
+    var precipitation := _current_global_precipitation
+    var snow := _current_snow_fraction
+    if precipitation > 0.01:
+        _rain_back = -_get_rain_direction(_get_wind_speed(), precipitation)
+        var flight := _get_wind_direction() * _get_steady_wind_speed() * snow_wind_drift
+        _snow_back = -Vector3(flight.x, -maxf(snow_fall_speed, 0.1), flight.y)
+    var hours := seconds * weather_time_scale / 3600.0
+    var rain := precipitation * (1.0 - snow)
+    var temperature := get_air_temperature_celsius()
+    var settling := 1.0 - clampf((temperature - 1.0) / 2.0, 0.0, 1.0)
+    var state := WeatherServer.get_weather_state(world_3d)
+    _shelter_map.update(
+        volumes,
+        hours,
+        rain * rain * rain_mm_per_hour,
+        precipitation * snow * settling * snowfall_depth_per_hour * hours,
+        _rain_back,
+        _snow_back,
+        float(state.get("wetness", wetness)),
+        float(state.get("snow_depth", snow_depth)),
+        float(state.get("standing_water", standing_water))
     )
+    WeatherServer.set_ground_shelters(volumes, _shelter_map.get_texture())
 
 
 func _update_follow_position() -> void:

@@ -88,9 +88,9 @@ gnd_shelter_3={
 "type": "mat4",
 "value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
 }
-gnd_precipitation_slant={
-"type": "vec2",
-"value": Vector2(0, 0)
+gnd_shelter_map={
+"type": "sampler2D",
+"value": ""
 }
 gnd_air_temperature={
 "type": "float",

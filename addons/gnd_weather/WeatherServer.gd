@@ -31,13 +31,12 @@ const WIND_GUST_SIZE_GLOBAL := &"gnd_wind_gust_size"
 ## water
 const RAIN_GLOBAL := &"gnd_rain"
 ## The shelters over the ground (PrecipitationVolumes keeping the precipitation out, the nearest
-## MAX_GROUND_SHELTERS): how many, each a world-to-its-box transform scaled to -1 - 1, and the way the
-## precipitation came down last (sideways for a metre fallen, x and z), so a slanting one wets and
-## snows in under a roof from the windward side
+## MAX_GROUND_SHELTERS): how many, each a world-to-its-box transform scaled to -1 - 1, and the ground
+## under them as it has got wet and snowed in under the roofs (GroundShelterMap)
 const SHELTER_COUNT_GLOBAL := &"gnd_shelter_count"
 const SHELTER_GLOBALS: Array[StringName] = [&"gnd_shelter_0", &"gnd_shelter_1", &"gnd_shelter_2", &"gnd_shelter_3"]
 const MAX_GROUND_SHELTERS := 4
-const PRECIPITATION_SLANT_GLOBAL := &"gnd_precipitation_slant"
+const SHELTER_MAP_GLOBAL := &"gnd_shelter_map"
 ## The shader globals the weather adds where a project does not have them
 const GROUND_GLOBAL_DEFAULTS := {
     &"gnd_snow_cover": 0.0,
@@ -55,7 +54,8 @@ const GROUND_GLOBAL_DEFAULTS := {
     &"gnd_shelter_1": Projection.IDENTITY,
     &"gnd_shelter_2": Projection.IDENTITY,
     &"gnd_shelter_3": Projection.IDENTITY,
-    &"gnd_precipitation_slant": Vector2.ZERO,
+    # a texture, set as the weather runs (null: no default to put in the project settings)
+    &"gnd_shelter_map": null,
 }
 ## The snow's depth at which it covers the ground, in metres: below it the ground shows through
 ## in patches (weather_surface.gdshaderinc has the same)
@@ -506,9 +506,9 @@ static func _apply_ground_globals(state: Dictionary) -> void:
     RenderingServer.global_shader_parameter_set(RAIN_GLOBAL, rain)
 
 
-## The shelters over the ground for the materials (weather_surface.gdshaderinc), and the way the
-## precipitation slants (sideways for a metre fallen)
-static func set_ground_shelters(volumes: Array, slant: Vector2) -> void:
+## The shelters over the ground for the materials (weather_surface.gdshaderinc), and the ground under
+## them (GroundShelterMap.get_texture())
+static func set_ground_shelters(volumes: Array, shelter_map: Texture2D) -> void:
     _ensure_ground_globals()
     var count := mini(volumes.size(), MAX_GROUND_SHELTERS)
     for index in MAX_GROUND_SHELTERS:
@@ -519,7 +519,7 @@ static func set_ground_shelters(volumes: Array, slant: Vector2) -> void:
             to_box = Projection(Transform3D(Basis.from_scale(Vector3.ONE / half), Vector3.ZERO) * volume.global_transform.affine_inverse())
         RenderingServer.global_shader_parameter_set(SHELTER_GLOBALS[index], to_box)
     RenderingServer.global_shader_parameter_set(SHELTER_COUNT_GLOBAL, float(count))
-    RenderingServer.global_shader_parameter_set(PRECIPITATION_SLANT_GLOBAL, slant)
+    RenderingServer.global_shader_parameter_set(SHELTER_MAP_GLOBAL, shelter_map)
 
 
 ## The project setting's type and the RenderingServer's for a global's default value
@@ -529,6 +529,8 @@ static func _get_global_types(value: Variant) -> Array:
             return ["vec2", RenderingServer.GLOBAL_VAR_TYPE_VEC2]
         TYPE_PROJECTION:
             return ["mat4", RenderingServer.GLOBAL_VAR_TYPE_MAT4]
+        TYPE_NIL:
+            return ["sampler2D", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D]
     return ["float", RenderingServer.GLOBAL_VAR_TYPE_FLOAT]
 
 
@@ -659,7 +661,7 @@ static func ensure_wind_project_settings() -> void:
         var setting := "shader_globals/" + String(global_name)
         if not ProjectSettings.has_setting(setting):
             var value: Variant = GROUND_GLOBAL_DEFAULTS[global_name]
-            ProjectSettings.set_setting(setting, {"type": _get_global_types(value)[0], "value": value})
+            ProjectSettings.set_setting(setting, {"type": _get_global_types(value)[0], "value": "" if value == null else value})
             dirty = true
 
     if not ProjectSettings.has_setting(String(WIND_PATTERN_SETTING)):

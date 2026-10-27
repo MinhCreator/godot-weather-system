@@ -35,49 +35,46 @@ const vec3 GND_SNOW_ALBEDO = vec3(0.86, 0.88, 0.92);
 // the rain falling (0 - 1), for its rings on the standing water
 global uniform float gnd_rain;
 // the shelters (WeatherServer.set_ground_shelters()): how many, each world-to-its-box scaled to
-// -1 - 1, and the way the precipitation came down (sideways for a metre fallen, x and z)
+// -1 - 1, and the ground under them remembered (GroundShelterMap): the share of the open ground's wet,
+// snow and standing water (red, green, blue), a shelter's map beside the next
 global uniform float gnd_shelter_count;
 global uniform mat4 gnd_shelter_0;
 global uniform mat4 gnd_shelter_1;
 global uniform mat4 gnd_shelter_2;
 global uniform mat4 gnd_shelter_3;
-global uniform vec2 gnd_precipitation_slant;
+global uniform sampler2D gnd_shelter_map : filter_linear, repeat_disable;
+// GroundShelterMap.REACH, .SIZE and WeatherServer.MAX_GROUND_SHELTERS
+const float GND_SHELTER_REACH = 3.0;
+const float GND_SHELTER_SIZE = 48.0;
+const float GND_SHELTER_TILES = 4.0;
 
-// How far a shelter's roof keeps the precipitation off a point (0 - 1): back the way it came, up to
-// the roof's height, through the roof or past its edge; back - against its fall
-float gnd_weather_shelter_box(mat4 to_box, vec3 world_position, vec3 back) {
+vec3 gnd_weather_shelter_tile(mat4 to_box, float tile, vec3 world_position) {
 	vec3 local = (to_box * vec4(world_position, 1.0)).xyz;
-	if (local.y > 1.0) {
-		return 0.0;
+	if (local.y > 1.0 || abs(local.x) > GND_SHELTER_REACH || abs(local.z) > GND_SHELTER_REACH) {
+		return vec3(1.0);
 	}
-	vec3 local_back = (to_box * vec4(back, 0.0)).xyz;
-	if (local_back.y <= 0.0001) {
-		return 0.0;
-	}
-	vec3 at_roof = local + local_back * ((1.0 - local.y) / local_back.y);
-	// a soft edge, the last tenth of the roof's half
-	return (1.0 - smoothstep(0.9, 1.0, abs(at_roof.x))) * (1.0 - smoothstep(0.9, 1.0, abs(at_roof.z)));
+	vec2 cell = clamp(local.xz / GND_SHELTER_REACH * 0.5 + 0.5, vec2(0.5 / GND_SHELTER_SIZE), vec2(1.0 - 0.5 / GND_SHELTER_SIZE));
+	return textureLod(gnd_shelter_map, vec2((tile + cell.x) / GND_SHELTER_TILES, cell.y), 0.0).rgb;
 }
 
-// How sheltered a point is from what falls (0 - 1): dry and clear of snow under a roof, but for the
-// windward side a slanting rain or a blowing snow gets in at
-float gnd_weather_sheltered(vec3 world_position) {
+// How much of the open ground's wet, snow and standing water a point has (1 out in the open): under a
+// roof as much as has come in under it, a slanting rain's on the windward side, kept as the wind turns
+vec3 gnd_weather_shelter_exposure(vec3 world_position) {
 	int count = int(gnd_shelter_count + 0.5);
 	if (count <= 0) {
-		return 0.0;
+		return vec3(1.0);
 	}
-	vec3 back = vec3(-gnd_precipitation_slant.x, 1.0, -gnd_precipitation_slant.y);
-	float sheltered = gnd_weather_shelter_box(gnd_shelter_0, world_position, back);
+	vec3 exposure = gnd_weather_shelter_tile(gnd_shelter_0, 0.0, world_position);
 	if (count > 1) {
-		sheltered = max(sheltered, gnd_weather_shelter_box(gnd_shelter_1, world_position, back));
+		exposure = min(exposure, gnd_weather_shelter_tile(gnd_shelter_1, 1.0, world_position));
 	}
 	if (count > 2) {
-		sheltered = max(sheltered, gnd_weather_shelter_box(gnd_shelter_2, world_position, back));
+		exposure = min(exposure, gnd_weather_shelter_tile(gnd_shelter_2, 2.0, world_position));
 	}
 	if (count > 3) {
-		sheltered = max(sheltered, gnd_weather_shelter_box(gnd_shelter_3, world_position, back));
+		exposure = min(exposure, gnd_weather_shelter_tile(gnd_shelter_3, 3.0, world_position));
 	}
-	return sheltered;
+	return exposure;
 }
 
 float gnd_weather_hash(vec2 p) {
@@ -143,7 +140,9 @@ float gnd_weather_snow_ripples(vec2 p) {
 // How much snow lies on a surface (0 - 1): on what faces up, in patches while the cover is thin
 float gnd_weather_snow(vec3 world_normal, vec3 world_position) {
 	// thin here where the wind has scoured it, deeper where it has heaped it up
-	float cover = clamp(gnd_snow_depth * gnd_weather_snow_heaping(world_position.xz) / GND_SNOW_COVER_DEPTH, 0.0, 1.0);
+	// and under a roof as much as has blown in under it
+	float depth = gnd_snow_depth * gnd_weather_shelter_exposure(world_position).g;
+	float cover = clamp(depth * gnd_weather_snow_heaping(world_position.xz) / GND_SNOW_COVER_DEPTH, 0.0, 1.0);
 	if (cover <= 0.001) {
 		return 0.0;
 	}
@@ -160,7 +159,7 @@ float gnd_weather_snow(vec3 world_normal, vec3 world_position) {
 	// ground
 	float dusting = smoothstep(0.0, 0.35, cover) * mix(0.45, 0.65, patches);
 	float lying = smoothstep(1.0 - cover * 1.4, 1.0 - cover * 1.4 + 0.35, patches);
-	return facing_up * max(dusting, lying) * (1.0 - gnd_weather_sheltered(world_position));
+	return facing_up * max(dusting, lying);
 }
 
 // The deepest a surface is raised by the snow, in metres, however deep it lies (#define it before
@@ -183,7 +182,7 @@ float gnd_weather_snow_depth(vec3 world_normal, vec3 world_position) {
 	}
 	float facing_up = smoothstep(0.5, 0.9, normalize(world_normal).y);
 	float depth = gnd_snow_depth * gnd_weather_snow_heaping(world_position.xz);
-	return facing_up * min(depth, GND_SNOW_MAX_DEPTH) * (1.0 - gnd_weather_sheltered(world_position));
+	return facing_up * min(depth * gnd_weather_shelter_exposure(world_position).g, GND_SNOW_MAX_DEPTH);
 }
 
 // The surface's normal turned by the heaps the snow lies in (world space), where there is snow
@@ -227,7 +226,7 @@ float gnd_weather_standing_water(vec3 world_normal, vec3 world_position, float p
 	}
 	float flat_up = smoothstep(0.85, 0.97, normalize(world_normal).y);
 	float shore = 1.0 - level * 0.6;
-	return flat_up * smoothstep(shore, shore + 0.04, gnd_weather_hollows(world_position.xz)) * (1.0 - gnd_weather_sheltered(world_position));
+	return flat_up * smoothstep(shore, shore + 0.04, gnd_weather_hollows(world_position.xz)) * gnd_weather_shelter_exposure(world_position).b;
 }
 
 // The rain's rings on the standing water: the slope (x, z) they give its face. Drops land in cells
@@ -280,7 +279,7 @@ vec3 gnd_weather_water_normal(vec3 world_normal, vec3 world_position, float pudd
 // gnd_weather_standing_water())
 void gnd_weather_surface_puddled(inout vec3 albedo, inout float roughness, vec3 world_normal, vec3 world_position, float puddling) {
 	// wet: darker (the water fills the pores) and glossier
-	float wet = clamp(gnd_wetness, 0.0, 1.0) * (1.0 - gnd_weather_sheltered(world_position));
+	float wet = clamp(gnd_wetness, 0.0, 1.0) * gnd_weather_shelter_exposure(world_position).r;
 	albedo *= mix(1.0, 0.62, wet);
 	roughness = mix(roughness, min(roughness, 0.18), wet * 0.85);
 	// standing water: a mirror over a darker ground, ice in a frost
