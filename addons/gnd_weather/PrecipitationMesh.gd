@@ -114,11 +114,13 @@ func get_field_state(
     fall_direction: Vector3,
     fall_motion_half_span: float
 ) -> Dictionary:
+    # the snow's flakes wander out of their cells, so none is cut out for a shelter
+    var cull_sheltered := kind == Kind.RAIN
     if Engine.is_editor_hint():
         return WeatherServer.get_precipitation_render_field_state(
             world_3d, owner_id, get_layer_key(), view_transform, camera, view_origin, sample_y,
             layer_center_y, base_strength, half_extents, cell_spacing, jitter_ratio, fall_direction,
-            fall_motion_half_span
+            fall_motion_half_span, cull_sheltered
         )
 
     var volume_revision: int = WeatherServer.get_precipitation_volume_revision(world_3d)
@@ -149,7 +151,7 @@ func get_field_state(
     var field_state: Dictionary = WeatherServer.get_precipitation_render_field_state(
         world_3d, owner_id, get_layer_key(), view_transform, camera, view_origin, sample_y,
         layer_center_y, base_strength, half_extents, cell_spacing, jitter_ratio, fall_direction,
-        fall_motion_half_span
+        fall_motion_half_span, cull_sheltered
     )
     _field_cache = {
         "ready": true,

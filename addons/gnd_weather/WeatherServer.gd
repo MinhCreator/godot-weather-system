@@ -803,8 +803,11 @@ static func get_precipitation_render_field_state(
     cell_spacing: float,
     jitter_ratio: float,
     fall_direction: Vector3,
-    fall_motion_half_span: float
+    fall_motion_half_span: float,
+    cull_sheltered: bool = true
 ) -> Dictionary:
+    # cull_sheltered off: every cell, as it is for the snow, whose flakes wander out of their own cells
+    # (the shader keeps them out from under a roof): cut out, the cells made holes in the snowfall
     if world_3d == null or cache_key < 0 or layer_key == &"":
         return {
             "count": 0,
@@ -857,7 +860,7 @@ static func get_precipitation_render_field_state(
     var probe_layout: Dictionary = {}
     var probe_values := PackedFloat32Array()
 
-    if camera != null:
+    if camera != null and cull_sheltered:
         probe_layout = get_configured_visible_precipitation_probe_field_layout(world_3d, cache_key, camera)
         if not probe_layout.is_empty():
             probe_values = _get_visible_precipitation_probe_values_for_layout(
@@ -884,6 +887,16 @@ static func get_precipitation_render_field_state(
                 continue
 
             var instance_position := Vector3(world_x, layer_center_y, world_z)
+            if not cull_sheltered:
+                positions[active_count] = instance_position
+                custom_data[active_count] = Color(
+                    _get_precipitation_field_phase(grid_x, grid_z),
+                    1.0,
+                    _get_precipitation_field_variation(grid_x, grid_z),
+                    _hash_to_unit_float(grid_x, grid_z, 313)
+                )
+                active_count += 1
+                continue
             var intensity: float = _get_precipitation_participation_strength_for_volumes_footprint_min(
                 active_volumes,
                 instance_position,

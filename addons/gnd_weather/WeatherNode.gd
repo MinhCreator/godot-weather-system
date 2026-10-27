@@ -24,6 +24,8 @@ const SNOW_FAR_CELL := 6.0
 const SNOW_FAR_CELLS := 10
 ## How far below the camera the near and mid snow reach
 const SNOW_BELOW_EYE := 2.5
+## How much further out than the rain's mid layer the snow's reaches
+const SNOW_MID_REACH := 3.0
 const PRECIPITATION_FIELD_COUNT_REDUCTION_SPACING_SCALE := 2.0
 const PRECIPITATION_FIELD_WIDTH_SCALE := 1.5
 const LIGHTNING_ROLL_INTERVAL_SEC := 0.1
@@ -1186,7 +1188,10 @@ func _update_snow_layers(camera: Camera3D, snow_intensity: float, global_intensi
         if _snow_mid != null:
             _snow_mid.clear()
         return
-    _update_snow_layer(_snow_mid, camera, snow_intensity, global_intensity, mid_emission_extents, mid_field_spacing, mid_field_jitter, mid_layer_speed_multiplier)
+    # the mid snow reaches out further than the rain's mid layer: the heavy snow is made of it beyond
+    # the near box, which a shelter over the camera half fills
+    var mid_extents := Vector3(mid_emission_extents.x * SNOW_MID_REACH, mid_emission_extents.y, mid_emission_extents.z * SNOW_MID_REACH)
+    _update_snow_layer(_snow_mid, camera, snow_intensity, global_intensity, mid_extents, mid_field_spacing * 1.6, mid_field_jitter, mid_layer_speed_multiplier)
 
 
 func _update_snow_layer(
@@ -1261,7 +1266,7 @@ func _update_snow_far(camera: Camera3D, snow_intensity: float) -> void:
             var h := absi(hash(Vector2i(gx, gz)))
             custom_data.append(Color(float(h % 997) / 997.0, 1.0, float(h % 991) / 991.0, float(h % 983) / 983.0))
     _set_snow_look(_snow_far, snow_intensity, layer_intensity, Vector3(half, half * 0.4, half), center_y - view_origin.y,
-        2.2, 0.6, SNOW_FAR_CELL, 0.9, Color(mid_snow_color, mid_snow_color.a * 0.8), 0.0)
+        2.2, 1.6, SNOW_FAR_CELL, 0.9, mid_snow_color, 0.0)
     _snow_far.fill({"positions": positions, "custom_data": custom_data, "count": positions.size()}, global_position, Basis.IDENTITY)
 
 
