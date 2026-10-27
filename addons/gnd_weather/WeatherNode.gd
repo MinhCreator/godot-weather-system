@@ -164,7 +164,7 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT }
             _push_weather_server_settings()
             _apply_weather_state(true)
 ## How long the waves of the gusts sweeping across the scene are, in metres
-@export_range(2.0, 200.0, 0.1, "suffix:m") var global_wind_gust_size: float = 25.0:
+@export_range(2.0, 200.0, 0.1, "suffix:m") var global_wind_gust_size: float = 40.0:
     set(value):
         global_wind_gust_size = maxf(value, 2.0)
         if is_inside_tree():
@@ -1293,7 +1293,8 @@ func _set_snow_look(
     mesh.set_shader_parameter(&"flight", Vector3(wind_direction.x, 0.0, wind_direction.y) * wind_speed * snow_wind_drift)
     # eddies grow with the gustiness and the wind: a still snowfall barely, a blizzard by metres
     mesh.set_shader_parameter(&"turbulence", get_wind_eddy_strength())
-    mesh.set_shader_parameter(&"gust_strength", get_wind_gust_strength())
+    # the snow takes the gusts as it takes the wind
+    mesh.set_shader_parameter(&"gust_strength", get_wind_gust_strength() * snow_wind_drift)
     mesh.set_shader_parameter(&"gust_scale", global_wind_gust_size)
     mesh.set_shader_parameter(&"layer_alpha", layer_intensity)
     mesh.set_shader_parameter(&"flake_detail", detail)

@@ -27,7 +27,7 @@ const GROUND_GLOBAL_DEFAULTS := {
     &"gnd_wetness": 0.0,
     &"gnd_air_temperature": 10.0,
     &"gnd_wind_gust_strength": 0.0,
-    &"gnd_wind_gust_size": 25.0,
+    &"gnd_wind_gust_size": 40.0,
 }
 const VISIBLE_PRECIPITATION_PROBE_REFERENCE_DISTANCE := 8.0
 const PRECIPITATION_FIELD_FEATHER_RENDER_CUTOFF := 0.24
@@ -57,7 +57,7 @@ static var _global_wind_direction: Vector2 = Vector2(0.8, 0.3)
 static var _global_wind_speed: float = 1.0
 static var _global_wind_strength: float = 4.0
 static var _global_wind_turbulence: float = 1.0
-static var _global_wind_gust_size: float = 25.0
+static var _global_wind_gust_size: float = 40.0
 
 
 static func _make_default_weather_state() -> Dictionary:
@@ -509,7 +509,7 @@ static func ensure_wind_project_settings() -> void:
         ProjectSettings.save()
 
 
-static func configure_global_wind(direction: Vector2, speed: float, strength: float, turbulence: float, gust_size: float = 25.0) -> void:
+static func configure_global_wind(direction: Vector2, speed: float, strength: float, turbulence: float, gust_size: float = 40.0) -> void:
     _global_wind_direction = direction.normalized() if direction.length_squared() > 0.0001 else Vector2(0.8, 0.3)
     _global_wind_speed = maxf(speed, 0.0)
     _global_wind_strength = maxf(strength, 0.0)
@@ -519,10 +519,12 @@ static func configure_global_wind(direction: Vector2, speed: float, strength: fl
     RenderingServer.global_shader_parameter_set(StringName(WIND_TURBULENCE_GLOBAL), _global_wind_turbulence)
 
 
-## How far a full gust shoves what the wind blows about, in metres (weather_wind.gdshaderinc): a few
-## in a gusty gale, next to nothing in a still air
+## How far a full gust shoves what the wind blows about, in metres (weather_wind.gdshaderinc): a
+## share of its waves' length, so a gust speeds things along and slows them by a fraction of the
+## wind's own speed whatever it is; a shove growing with the wind outran it, and threw the snow back
+## and forth as if on a string
 static func get_wind_gust_strength(world_3d: World3D) -> float:
-    return _global_wind_turbulence * clampf(maxf(get_final_wind_speed(world_3d), 0.0) / 4.0, 0.0, 3.0) * 1.5
+    return _global_wind_turbulence * clampf(maxf(get_final_wind_speed(world_3d), 0.0) / 4.0, 0.0, 1.0) * _global_wind_gust_size * 0.04
 
 
 static func get_global_wind_gust_size() -> float:

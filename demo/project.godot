@@ -58,7 +58,7 @@ gnd_wind_gust_strength={
 }
 gnd_wind_gust_size={
 "type": "float",
-"value": 25.0
+"value": 40.0
 }
 gnd_wind_pattern={
 "type": "sampler2D",
